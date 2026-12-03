@@ -77,8 +77,9 @@ describe('AiChat', () => {
     buttons[1].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toContain('precios');
     buttons[2].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toMatch(/del \d{4}-\d{2}-\d{2} al \d{4}-\d{2}-\d{2} para 2 huéspedes/);
     expect(document.activeElement).toBe(page.querySelector('textarea')); http.expectNone(api);
-    submit(); expect([...buttons].every(button => button.disabled)).toBe(true);
+    submit(); expect(page.querySelector('.suggestions')).toBeNull();
     http.expectOne(api).flush({ answer: 'Respuesta' }); fixture.detectChanges();
+    expect(page.querySelector('.suggestions')).toBeNull();
   });
 
   it('restores history on each mount chronologically with a single welcome and no refresh after sends', () => {
@@ -180,7 +181,7 @@ describe('AiChat', () => {
     window.matchMedia = vi.fn(() => ({ matches: phone }) as MediaQueryList);
     try {
       const { page, toggle } = setup(); toggle();
-      const close = page.querySelector<HTMLButtonElement>('.close-chat')!;
+      const close = page.querySelector<HTMLButtonElement>('.info-toggle')!;
       const send = page.querySelector<HTMLButtonElement>('.send-chat')!;
       send.focus();
       const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
@@ -253,5 +254,84 @@ describe('AiChat', () => {
     toggle(); expect(page.querySelectorAll('.user-message').length).toBe(1);
     fixture.destroy(); expect(request.cancelled).toBe(true);
     expect(() => request.flush({ answer: 'late' })).toThrow();
+  });
+
+  describe('IA-07.3.1 layout and composer', () => {
+    it('hides the launcher while open and keeps all AI and privacy notices reachable', () => {
+      const { page, toggle } = setup();
+      const launcher = page.querySelector<HTMLButtonElement>('.chat-launcher')!;
+      expect(launcher.hidden).toBe(false); toggle(); expect(launcher.hidden).toBe(true);
+      expect(page.querySelector('#icastay-ai-subtitle')!.textContent).toContain('verifica precios y fechas');
+      expect(page.querySelector('#icastay-ai-help')!.textContent).toContain('No compartas contraseñas ni datos personales');
+      const info = page.querySelector<HTMLButtonElement>('.info-toggle')!;
+      const notice = page.querySelector<HTMLElement>('#icastay-ai-privacy')!;
+      expect(info.getAttribute('aria-controls')).toBe('icastay-ai-privacy');
+      expect(notice.hidden).toBe(true); expect(info.getAttribute('aria-expanded')).toBe('false');
+      info.click(); toggle(); toggle();
+      expect(notice.hidden).toBe(false); expect(info.getAttribute('aria-expanded')).toBe('true');
+      expect(notice.textContent).toContain('vencen tras 30 días'); expect(notice.textContent).toContain('no se vuelven a comprobar');
+    });
+
+    it('toggles expanded mode with an accessible pressed state', () => {
+      const { page, fixture, toggle } = setup(); toggle();
+      const button = page.querySelector<HTMLButtonElement>('.expand-toggle')!;
+      const panel = page.querySelector<HTMLElement>('.chat-panel')!;
+      expect(button.getAttribute('aria-pressed')).toBe('false'); expect(button.getAttribute('aria-label')).toBe('Ampliar chat');
+      button.click(); fixture.detectChanges();
+      expect(panel.classList).toContain('is-expanded'); expect(button.getAttribute('aria-pressed')).toBe('true');
+      expect(button.getAttribute('aria-label')).toBe('Restaurar tamaño del chat');
+      button.click(); fixture.detectChanges(); expect(panel.classList).not.toContain('is-expanded');
+    });
+
+    it('does not show validation on an untouched or blurred empty chat', () => {
+      const { page, fixture, toggle } = setup(); toggle();
+      const input = page.querySelector('textarea')!;
+      input.dispatchEvent(new Event('blur')); fixture.detectChanges();
+      expect(page.querySelector('.validation')!.textContent!.trim()).toBe('');
+      expect(input.getAttribute('aria-invalid')).toBe('false');
+      expect(page.querySelector('.composer')!.classList).not.toContain('invalid');
+    });
+
+    it('clears validation after a valid edit and shows the counter only near the limit', () => {
+      const { page, toggle, submit, fill } = setup(); toggle(); submit();
+      expect(page.querySelector('textarea')!.getAttribute('aria-invalid')).toBe('true');
+      fill('Hola'); expect(page.querySelector('.validation')!.textContent!.trim()).toBe('');
+      expect(page.querySelector('.char-count')).toBeNull();
+      fill('a'.repeat(799)); expect(page.querySelector('.char-count')).toBeNull();
+      fill('a'.repeat(800)); expect(page.querySelector('.char-count')!.textContent).toBe('800/1000');
+      fill('a'.repeat(1001));
+      expect(page.querySelector('.char-count')!.classList).toContain('over');
+      expect(page.querySelector('.validation')!.textContent).toContain('1000');
+    });
+
+    it('uses an icon send button with an accessible name that reflects the pending state', () => {
+      const { page, toggle, fill, submit, http, fixture } = setup(); toggle();
+      const send = page.querySelector<HTMLButtonElement>('.send-chat')!;
+      expect(send.closest('.composer')).not.toBeNull(); expect(send.getAttribute('aria-label')).toBe('Enviar pregunta');
+      fill('Hoteles'); submit(); expect(send.getAttribute('aria-label')).toBe('Esperando respuesta');
+      expect(page.querySelector('textarea')!.readOnly).toBe(true);
+      http.expectOne(api).flush({ answer: 'Ok' }); fixture.detectChanges();
+      expect(send.getAttribute('aria-label')).toBe('Enviar pregunta'); expect(page.querySelector('textarea')!.value).toBe('');
+    });
+
+    it('hides initial suggestions when restored history exists', () => {
+      const { http, fixture, page } = setup(false);
+      expect(page.querySelector('.suggestions')).toBeNull();
+      http.expectOne(historyApi).flush({ ...empty, conversationId: 'opaque', content: [exchange('Hola', 'Hola', 22)] });
+      fixture.detectChanges(); expect(page.querySelector('.suggestions')).toBeNull();
+    });
+
+    it('follows new answers while at the bottom but offers a jump button when the reader scrolled up', () => {
+      const { page, toggle, fill, submit, http, fixture } = setup(); toggle();
+      const history = page.querySelector<HTMLElement>('.chat-history')!;
+      Object.defineProperties(history, { scrollHeight: { configurable: true, value: 2000 }, clientHeight: { configurable: true, value: 400 } });
+      fill('Uno'); submit(); expect(history.scrollTop).toBe(1600);
+      history.scrollTop = 200; history.dispatchEvent(new Event('scroll'));
+      http.expectOne(api).flush({ answer: 'Respuesta' }); fixture.detectChanges();
+      expect(history.scrollTop).toBe(200);
+      const jump = page.querySelector<HTMLButtonElement>('.jump-latest')!; expect(jump.textContent).toContain('Nueva respuesta');
+      jump.click(); fixture.detectChanges();
+      expect(history.scrollTop).toBe(1600); expect(page.querySelector('.jump-latest')).toBeNull();
+    });
   });
 });

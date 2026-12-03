@@ -14,6 +14,7 @@
           @default { Disponibilidad sin comprobar. Indica fechas y huéspedes. }
         }
       </p>
+      <div class="rooms">
       @for (room of hotel.rooms; track $index) {
         <div class="room-card">
           <h4>Habitación {{ room.number }}</h4>
@@ -23,6 +24,7 @@
       } @empty {
         <p class="missing">{{ catalog().roomsRequested ? 'No se devolvieron habitaciones para esta consulta.' : 'Precio y capacidad no consultados.' }}</p>
       }
+      </div>
       <a [routerLink]="['/hotels', hotel.id]" [attr.aria-label]="'Ver detalle de ' + hotel.name">Ver hotel <span aria-hidden="true">→</span></a>
     </article>
   }

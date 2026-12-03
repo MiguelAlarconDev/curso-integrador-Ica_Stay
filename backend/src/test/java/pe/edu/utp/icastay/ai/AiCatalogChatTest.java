@@ -10,9 +10,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 class AiCatalogChatTest {
     @Test void verifiedFactsBypassModelAndKeepAnswerContract() {
-        var catalog = mock(AiCatalogTool.class); var ollama = mock(OllamaClient.class); var history = mock(AiHistoryService.class);
+        var catalog = mock(AiCatalogTool.class); var ollama = mock(AiProvider.class); var history = mock(AiHistoryService.class);
         when(catalog.response(anyString())).thenReturn(Optional.of(new AiChatResponse("Precio por noche: 100.00 PEN", "icastay-public-catalog-v1")));
-        var service = new AiChatService(ollama, history, OllamaClientTest.properties(), catalog);
+        var service = new AiChatService(ollama, history, catalog);
         var result = service.chat(new AiChatRequest("Precios en Ica"), null);
         assertEquals("{\"answer\":\"Precio por noche: 100.00 PEN\"}", JsonMapper.builder().build().writeValueAsString(result));
         verifyNoInteractions(ollama, history);
@@ -29,7 +29,7 @@ class AiCatalogChatTest {
     }
 
     @Test void oldCatalogFactsAreNeverSentBackToOllamaAsCurrentContext() {
-        var catalog = mock(AiCatalogTool.class); var ollama = mock(OllamaClient.class); var history = mock(AiHistoryService.class);
+        var catalog = mock(AiCatalogTool.class); var ollama = mock(AiProvider.class); var history = mock(AiHistoryService.class);
         var session = new AiSessionService("", false, "http://localhost:4200").create();
         var old = new pe.edu.utp.icastay.ai.history.AiConversationDocument(java.util.UUID.randomUUID().toString(), 1,
                 session.conversationId(), "0".repeat(64), "Precios en Ica", "Precio anterior 100 PEN", "icastay-public-catalog-v1",
@@ -37,7 +37,7 @@ class AiCatalogChatTest {
         when(history.findActive(anyString(), anyString(), eq(0), eq(5))).thenReturn(
                 new AiHistoryService.HistoryPage(true, java.util.List.of(old), 0, 5, false));
         when(ollama.chat("Hola")).thenReturn("Hola");
-        var service = new AiChatService(ollama, history, OllamaClientTest.properties(), catalog);
+        var service = new AiChatService(ollama, history, catalog);
         assertEquals("Hola", service.chat(new AiChatRequest("Hola"), session).answer());
         verify(ollama).chat("Hola"); verify(ollama, never()).chat(anyString(), anyList());
     }

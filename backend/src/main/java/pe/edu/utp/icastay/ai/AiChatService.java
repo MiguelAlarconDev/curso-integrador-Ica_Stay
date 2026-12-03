@@ -6,16 +6,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AiChatService {
-    private final OllamaClient ollama;
+    private final AiProvider provider;
     private final pe.edu.utp.icastay.ai.history.AiHistoryService history;
-    private final AiProperties properties;
     private final pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog;
 
-    public AiChatService(OllamaClient ollama, pe.edu.utp.icastay.ai.history.AiHistoryService history, AiProperties properties,
+    public AiChatService(AiProvider provider, pe.edu.utp.icastay.ai.history.AiHistoryService history,
             pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog) {
-        this.ollama = ollama;
+        this.provider = provider;
         this.history = history;
-        this.properties = properties;
         this.catalog = catalog;
     }
 
@@ -36,7 +34,7 @@ public class AiChatService {
                 .map(item -> new OllamaContextTurn(item.question(), item.answer())).toList() : java.util.List.<OllamaContextTurn>of();
         checkInterrupted();
         String message = request.message().strip();
-        var answer = new AiChatResponse(turns.isEmpty() ? ollama.chat(message) : ollama.chat(message, turns));
+        var answer = new AiChatResponse(turns.isEmpty() ? provider.chat(message) : provider.chat(message, turns));
         checkInterrupted();
         return answer;
     }
@@ -44,7 +42,7 @@ public class AiChatService {
     public void completed(AiChatRequest request, AiChatResponse response, AiSessionService.Session session) {
         if (Thread.currentThread().isInterrupted() || !AiHistoryPrivacy.mayStore(request.message(), response.answer())) return;
         history.storeCompleted(session.conversationId(), session.secret(), request.message().strip(), response.answer(),
-                response.source() == null ? properties.model() : response.source());
+                response.source() == null ? provider.model() : response.source());
     }
 
     private void checkInterrupted() {

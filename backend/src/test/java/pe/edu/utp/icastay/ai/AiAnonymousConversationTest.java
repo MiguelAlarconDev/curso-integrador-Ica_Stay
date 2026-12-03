@@ -38,6 +38,7 @@ class AiAnonymousConversationTest {
 
     @BeforeEach void setup() {
         reset(ollama, history); stored.clear();
+        when(ollama.model()).thenReturn("qwen2.5:1.5b");
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
         when(ollama.chat(anyString())).thenReturn("Orientación hotelera");
         when(ollama.chat(anyString(), anyList())).thenReturn("Orientación contextual");

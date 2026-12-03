@@ -21,3 +21,11 @@
 Ver [modelo ER](../architecture/database.md), [spec de reservas](../features/reservations.md) y [API mínima](../architecture/api.md). Pendientes: cancelación y reembolso, precios variables y contrato de pago tardío.
 
 Las decisiones conceptuales y estados de trabajo se mantienen en [Notion](https://app.notion.com/p/3e82918d49f4817f94f1c329d2ff194f?pvs=204). Este registro explica su traducción técnica. Cuando cambie una decisión, actualizar ambos lugares y la spec afectada.
+
+## 2026-12-02 — Proveedores de generación IA (IA-07.1)
+
+Aprobado: Ollama en desarrollo local y Groq en producción, mediante una abstracción
+común, sin dependencias nuevas. Groq solo genera texto; los servicios existentes
+del core son la única ruta a PostgreSQL. Se conservan historial MongoDB, sesiones
+y catálogo verificado. Sin SQL generado ni Tool Calling. Configuración, límites,
+privacidad y validación en [la spec de Groq](../features/ai-groq.md).

@@ -16,8 +16,15 @@ public class AiConfiguration {
     }
 
     @Bean
-    OllamaClient ollamaClient(AiProperties properties, ObjectMapper mapper,
-            @org.springframework.beans.factory.annotation.Qualifier("ollamaHttpClient") HttpClient client) {
-        return new OllamaClient(client, mapper, properties);
+    AiProvider aiProvider(AiProperties properties, ObjectMapper mapper,
+            @org.springframework.beans.factory.annotation.Qualifier("ollamaHttpClient") HttpClient client,
+            @org.springframework.beans.factory.annotation.Value("${icastay.ai.provider:ollama}") String provider,
+            @org.springframework.beans.factory.annotation.Value("${icastay.ai.groq-api-key:}") String key,
+            @org.springframework.beans.factory.annotation.Value("${icastay.ai.groq-model:}") String model) {
+        return switch (provider) {
+            case "ollama" -> new OllamaClient(client, mapper, properties);
+            case "groq" -> new GroqClient(client, mapper, properties, key, model);
+            default -> throw new IllegalArgumentException("Proveedor de IA inválido");
+        };
     }
 }

@@ -102,3 +102,39 @@ autenticación y rutas públicas, compilación y revisión del diff.
   navegador, Ollama y recuperación persistida tras levantar IA-05.2 actualizado
   con `AI_SESSION_COOKIE_SECURE=false` en HTTP local. También queda pendiente
   revisión visual móvil/escritorio en navegador; el CSS responsive no cambió.
+
+## IA-07.3.1 — Rediseño UX/UI del chat (2026-12-02)
+
+Solo frontend: sin cambios de backend, endpoints, cookies, CSRF, proxy, Groq ni
+MongoDB; sin dependencias nuevas. Archivos: `ai-chat.{ts,html,css}`,
+`ai-chat-composer.css` (nuevo, separa el compositor para respetar el presupuesto
+de 4 kB por hoja de estilos), `ai-chat-messages.css`, `ai-catalog-cards.{html,css}`.
+
+- Panel flotante de 460 px y alto `min(760px, 85dvh)`; botón ampliar/restaurar
+  (`aria-pressed`) hasta 800 px y 85dvh. En ≤480 px, hoja a pantalla completa que
+  sigue `visualViewport` (teclado virtual, variable `--chat-vh`) y respeta safe areas.
+- Layout flex vertical: cabecera compacta, historial `flex:1; min-height:0` con
+  scroll propio y compositor inferior. El lanzador se oculta mientras el panel está abierto.
+- Compositor: textarea autoexpandible (tope `min(160px, 22dvh)`) con botón de envío
+  integrado por icono; Enter envía, Shift+Enter añade línea. La validación solo
+  aparece tras intentar enviar o al superar 1000 caracteres; contador visible desde 800.
+- Avisos conservados: subtítulo de IA en cabecera, aviso de datos personales bajo el
+  compositor y panel de privacidad e historial (vencimiento a 30 días, respuestas
+  guardadas no recomprobadas) desde el botón de información.
+- Scroll: al enviar se baja al final; al recibir se muestra el inicio de la respuesta
+  si es más alta que la vista. Si el usuario estaba leyendo mensajes anteriores no se
+  le mueve y aparece «Nueva respuesta ↓».
+- Sugerencias iniciales solo sin intercambios (ni locales ni recuperados). Tarjetas de
+  catálogo con habitaciones en rejilla adaptable; mismos datos reales, sin inventar.
+- `prefers-reduced-motion` desactiva animaciones, transiciones y scroll suave.
+
+### Validación IA-07.3.1
+
+- `ng test --watch=false`: 32 archivos, 476 pruebas correctas (7 nuevas de regresión:
+  lanzador oculto y avisos, ampliar/restaurar, validación diferida, contador, botón
+  de envío accesible, sugerencias con historial, scroll sin interrumpir lectura).
+- `ng build`: correcto, sin avisos de presupuesto. `git diff --check`: correcto.
+- Visual en Chrome headless (CDP) contra el backend local y su catálogo real, a
+  1920x1080 (normal, ampliado, privacidad), 1366x768 (contador), 390x844 y 360x640
+  (pantalla completa, lanzador compacto). Pendiente: prueba en dispositivo físico
+  iOS/Android con teclado virtual real y lector de pantalla.

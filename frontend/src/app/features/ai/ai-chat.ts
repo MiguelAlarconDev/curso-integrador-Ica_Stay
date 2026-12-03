@@ -1,6 +1,6 @@
-import { AfterViewChecked, OnInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { AfterViewChecked, OnInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { AiChatService } from '../../core/services/ai-chat.service';
 import { AiCatalog } from '../../core/models/ai-chat';
@@ -8,9 +8,16 @@ import { AiCatalogCards } from './ai-catalog-cards';
 
 interface ChatMessage { id: number; role: 'user' | 'assistant'; text: string; error?: string; catalog?: AiCatalog; historical?: boolean; }
 
+const MAX_LENGTH = 1000;
+const COUNTER_FROM = 800;
+const FIELD_MAX_HEIGHT = 160;
+/** Distance (px) from the bottom under which the reader is considered to be following the conversation. */
+const FOLLOW_THRESHOLD = 80;
+
 @Component({
   selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards],
-  templateUrl: './ai-chat.html', styleUrls: ['./ai-chat.css', './ai-chat-messages.css'], changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './ai-chat.html', styleUrls: ['./ai-chat.css', './ai-chat-composer.css', './ai-chat-messages.css'], changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-open]': 'open()', '[style.--chat-vh]': 'viewportHeight()' },
 })
 export class AiChat implements AfterViewChecked, OnInit {
   private readonly service = inject(AiChatService);
@@ -19,9 +26,17 @@ export class AiChat implements AfterViewChecked, OnInit {
   private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
   private readonly history = viewChild<ElementRef<HTMLElement>>('history');
   private focusTarget: 'field' | 'launcher' | null = null;
-  private scrollPending = false;
+  /** 'bottom' follows the conversation; a message id scrolls to that answer's start when it is taller than the view. */
+  private scrollPending: 'bottom' | number | null = null;
+  private resizePending = false;
+  private following = true;
   private nextId = 1;
   protected readonly open = signal(false);
+  protected readonly expanded = signal(false);
+  protected readonly infoOpen = signal(false);
+  protected readonly unseen = signal(false);
+  protected readonly attempted = signal(false);
+  protected readonly viewportHeight = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly historyLoading = signal(false);
   protected readonly historyError = signal('');
@@ -32,8 +47,25 @@ export class AiChat implements AfterViewChecked, OnInit {
     id: 0, role: 'assistant', text: '¡Hola! Soy IcaStay AI. Puedo consultar hoteles, habitaciones y precios del catálogo. Para comprobar disponibilidad necesito fechas y huéspedes. ¿En qué puedo ayudarte?',
   }]);
   protected readonly message = new FormControl('', { nonNullable: true, validators: [
-    Validators.maxLength(1000), control => typeof control.value === 'string' && control.value.trim() ? null : { blank: true },
+    Validators.maxLength(MAX_LENGTH), control => typeof control.value === 'string' && control.value.trim() ? null : { blank: true },
   ] });
+  private readonly value = toSignal(this.message.valueChanges, { initialValue: '' });
+  protected readonly length = computed(() => this.value().length);
+  protected readonly nearLimit = computed(() => this.length() >= COUNTER_FROM);
+  /** Validation appears after a send attempt or when the limit is exceeded, never on an untouched empty chat. */
+  protected readonly showValidation = computed(() => (this.attempted() || this.length() > MAX_LENGTH)
+    && (!this.value().trim() || this.length() > MAX_LENGTH));
+  protected readonly showSuggestions = computed(() => !this.historyLoading() && !this.messages().some(item => item.role === 'user'));
+
+  constructor() {
+    // Mobile keyboards shrink the visual viewport; the full-screen sheet follows it so the composer stays visible.
+    const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (viewport) {
+      const sync = () => this.viewportHeight.set(`${Math.round(viewport.height)}px`);
+      viewport.addEventListener('resize', sync);
+      this.destroyRef.onDestroy(() => viewport.removeEventListener('resize', sync));
+    }
+  }
 
   ngOnInit(): void { this.loadHistory(); }
 
@@ -52,7 +84,7 @@ export class AiChat implements AfterViewChecked, OnInit {
         ])]);
         this.historyTruncated.set(page.hasNext);
         if (this.open()) this.announcement.set(page.content.length ? 'Conversación recuperada.' : 'Puedes iniciar una conversación.');
-        this.scrollPending = true;
+        this.scrollPending = 'bottom';
       },
       error: (error: Error) => {
         this.historyError.set(error.message);
@@ -66,18 +98,49 @@ export class AiChat implements AfterViewChecked, OnInit {
       (this.focusTarget === 'field' ? this.field() : this.launcher())?.nativeElement.focus();
       this.focusTarget = null;
     }
-    if (this.scrollPending && this.open()) {
-      const history = this.history()?.nativeElement;
-      if (history) history.scrollTop = history.scrollHeight;
-      this.scrollPending = false;
+    if (this.resizePending) { this.resizeField(); this.resizePending = false; }
+    const history = this.history()?.nativeElement;
+    if (this.scrollPending !== null && this.open() && history) {
+      const bottom = history.scrollHeight - history.clientHeight;
+      const answer = typeof this.scrollPending === 'number'
+        ? history.querySelector<HTMLElement>(`[data-id="${this.scrollPending}"]`) : null;
+      history.scrollTop = answer ? Math.min(bottom, answer.offsetTop - 12) : bottom;
+      this.following = true;
+      this.scrollPending = null;
     }
+  }
+
+  protected onScroll(): void {
+    const history = this.history()?.nativeElement;
+    if (!history) return;
+    this.following = history.scrollHeight - history.scrollTop - history.clientHeight < FOLLOW_THRESHOLD;
+    if (this.following) this.unseen.set(false);
+  }
+
+  protected jumpToLatest(): void {
+    this.unseen.set(false);
+    this.scrollPending = 'bottom';
+  }
+
+  protected onInput(): void { this.resizePending = true; }
+
+  /** Grows the textarea with its content up to its CSS max-height (FIELD_MAX_HEIGHT fallback), then it scrolls internally. */
+  private resizeField(): void {
+    const field = this.field()?.nativeElement;
+    if (!field) return;
+    const max = parseFloat(getComputedStyle(field).maxHeight) || FIELD_MAX_HEIGHT;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight, max)}px`;
+    field.style.overflowY = field.scrollHeight > max ? 'auto' : 'hidden';
   }
 
   protected toggle(): void {
     this.open.update(value => !value);
     this.announcement.set(this.open() && this.historyLoading() ? 'Recuperando conversación.' : '');
     this.focusTarget = this.open() ? 'field' : 'launcher';
-    this.scrollPending = true;
+    this.scrollPending = 'bottom';
+    this.resizePending = true;
+    this.unseen.set(false);
   }
 
   protected close(event?: Event): void {
@@ -89,7 +152,8 @@ export class AiChat implements AfterViewChecked, OnInit {
   protected keepFocusInside(event: KeyboardEvent): void {
     if (event.key !== 'Tab' || !window.matchMedia?.('(max-width: 480px)').matches) return;
     const panel = event.currentTarget as HTMLElement;
-    const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, a[href], summary, [tabindex="0"]'));
+    const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, a[href], summary, [tabindex="0"]'))
+      .filter(element => !element.closest('[hidden]') && !element.classList.contains('expand-toggle'));
     if (!focusable.length) return;
     const [first, last] = [focusable[0], focusable[focusable.length - 1]];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -106,11 +170,13 @@ export class AiChat implements AfterViewChecked, OnInit {
   protected send(): void {
     if (this.loading() || this.historyLoading()) return;
     this.message.markAsTouched();
-    if (this.message.invalid) return;
+    if (this.message.invalid) { this.attempted.set(true); return; }
+    this.attempted.set(false);
     this.started.set(true);
     const message: ChatMessage = { id: this.nextId++, role: 'user', text: this.message.value.trim() };
     this.messages.update(messages => [...messages, message]);
     this.message.reset();
+    this.resizePending = true;
     this.request(message);
   }
 
@@ -126,6 +192,7 @@ export class AiChat implements AfterViewChecked, OnInit {
       : kind === 'prices' ? 'Muéstrame habitaciones y precios en Ica'
       : `Habitaciones en Ica del ${arrival.toISOString().slice(0, 10)} al ${departure.toISOString().slice(0, 10)} para 2 huéspedes`);
     this.focusTarget = 'field';
+    this.resizePending = true;
     this.announcement.set('Pregunta sugerida en el campo. Revisa la ciudad, fechas y huéspedes antes de enviarla.');
   }
 
@@ -134,20 +201,28 @@ export class AiChat implements AfterViewChecked, OnInit {
     this.focusTarget = 'field';
     this.messages.update(messages => messages.map(item => item.id === message.id ? { ...item, error: undefined } : item));
     this.announcement.set('IcaStay AI está preparando una respuesta.');
-    this.scrollPending = true;
+    this.scrollPending = 'bottom';
+    this.unseen.set(false);
     this.service.chat(message.text).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
       .subscribe({
         next: response => {
+          const id = this.nextId++;
           this.messages.update(messages => messages.flatMap(item => item.id === message.id
-            ? [item, { id: this.nextId++, role: 'assistant' as const, text: response.answer, catalog: response.catalog }] : [item]));
+            ? [item, { id, role: 'assistant' as const, text: response.answer, catalog: response.catalog }] : [item]));
           this.announcement.set(`IcaStay AI: ${response.answer}`);
-          this.scrollPending = true;
+          this.follow(id);
         },
         error: (error: Error) => {
           this.messages.update(messages => messages.map(item => item.id === message.id ? { ...item, error: error.message } : item));
           this.announcement.set(error.message);
-          this.scrollPending = true;
+          this.follow('bottom');
         },
       });
+  }
+
+  /** Scrolls to new content only when the reader is following the conversation; otherwise offers a jump button. */
+  private follow(target: 'bottom' | number): void {
+    if (this.following || !this.open()) this.scrollPending = target;
+    else this.unseen.set(true);
   }
 }

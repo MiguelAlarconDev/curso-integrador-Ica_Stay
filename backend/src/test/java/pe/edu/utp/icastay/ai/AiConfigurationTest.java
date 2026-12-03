@@ -38,4 +38,31 @@ class AiConfigurationTest {
             context.withPropertyValues(invalid).run(application -> assertNotNull(application.getStartupFailure()));
         }
     }
+    @Test
+    void selectsGroqWithoutConnectingAndIgnoresUnusedCredentialsForOllama() {
+        context.withPropertyValues("icastay.ai.provider=groq", "icastay.ai.groq-api-key=test-key",
+                "icastay.ai.groq-model=test-model").run(app -> {
+            assertNull(app.getStartupFailure());
+            assertInstanceOf(GroqClient.class, app.getBean(AiProvider.class));
+            assertEquals("test-model", app.getBean(AiProvider.class).model());
+            assertEquals(1, app.getBeansOfType(AiProvider.class).size());
+        });
+        context.withPropertyValues("icastay.ai.groq-api-key=", "icastay.ai.groq-model=").run(app -> {
+            assertNull(app.getStartupFailure());
+            assertInstanceOf(OllamaClient.class, app.getBean(AiProvider.class));
+        });
+    }
+
+    @Test
+    void rejectsUnknownProviderAndIncompleteGroqConfiguration() {
+        context.withPropertyValues("icastay.ai.provider=unknown")
+                .run(app -> assertNotNull(app.getStartupFailure()));
+        for (String[] settings : new String[][] {
+                {"icastay.ai.groq-model=test"}, {"icastay.ai.groq-api-key=test"},
+                {"icastay.ai.groq-api-key= ", "icastay.ai.groq-model=test"},
+                {"icastay.ai.groq-api-key=test", "icastay.ai.groq-model="}}) {
+            context.withPropertyValues("icastay.ai.provider=groq").withPropertyValues(settings)
+                    .run(app -> assertNotNull(app.getStartupFailure()));
+        }
+    }
 }

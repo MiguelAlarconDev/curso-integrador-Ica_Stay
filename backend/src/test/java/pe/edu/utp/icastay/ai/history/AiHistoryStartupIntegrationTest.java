@@ -42,7 +42,9 @@ class AiHistoryStartupIntegrationTest {
     @Test
     void coreStartsAndPublicCatalogRemainsHealthyWithMongoDown() throws Exception {
         assertTrue(jpa.isOpen());
-        assertEquals("2", flyway.info().current().getVersion().getVersion());
+        assertNotNull(flyway.info().current());
+        assertEquals(0, flyway.info().pending().length);
+        assertTrue(flyway.validateWithResult().validationSuccessful);
         assertNotNull(mongo);
         assertFalse(context.containsBean("mongoHealthContributor"));
         assertFalse(context.containsBean("mongoTransactionManager"));

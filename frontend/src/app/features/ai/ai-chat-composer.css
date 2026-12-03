@@ -1,0 +1,27 @@
+/* Composer: auto-growing textarea with an integrated icon send button, discreet counter and validation. */
+.chat-form { flex: none; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--ica-white); border-top: 1px solid var(--ica-arena); }
+.composer { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 14px; background: var(--ica-cream); border: 1px solid var(--ica-arena);
+  border-radius: 22px; transition: border-color .15s ease, box-shadow .15s ease; }
+.composer:focus-within { border-color: var(--ica-green); box-shadow: 0 0 0 3px rgb(184 137 80 / .35); }
+.composer.invalid { border-color: var(--ica-clay-dark); }
+textarea { flex: 1; min-width: 0; resize: none; min-height: 38px; max-height: min(160px, 22dvh); padding: 8px 0 !important; border: 0 !important; background: transparent !important;
+  box-shadow: none !important; outline: none; font: inherit; font-size: .92rem; line-height: 1.4; color: var(--ica-text); overflow-y: hidden; }
+textarea::placeholder { color: #6b726e; }
+.send-chat { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--ica-green);
+  color: var(--ica-cream); cursor: pointer; transition: background-color .15s ease, transform .15s ease; }
+.send-chat:hover:not(:disabled) { background: #0b3028; transform: translateX(1px); }
+.send-chat:focus-visible { outline: 3px solid var(--ica-gold); outline-offset: 2px; }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(250 247 242 / .35); border-top-color: var(--ica-cream); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.form-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 4px 6px 0; }
+.form-meta .chat-help { flex: 1; margin: 0; }
+.chat-help { font-size: .72rem; color: #4f5a54; }
+.validation { flex-basis: 100%; color: var(--ica-clay-dark); font-size: .76rem; }
+.validation:empty { display: none; }
+.char-count { margin-left: auto; font-size: .72rem; color: #4f5a54; font-variant-numeric: tabular-nums; }
+.char-count.over { color: var(--ica-clay-dark); font-weight: 700; }
+@media (max-width: 480px) {
+  .chat-form { padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)); }
+  textarea { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .composer, .send-chat { transition: none; } }

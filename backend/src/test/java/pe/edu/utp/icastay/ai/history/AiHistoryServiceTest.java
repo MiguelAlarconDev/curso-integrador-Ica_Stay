@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataAccessResourceFailureException;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class AiHistoryServiceTest {
     private static final Instant NOW = Instant.parse("2026-10-21T12:00:00Z");
     private final AiHistoryRepository repository = mock(AiHistoryRepository.class);
@@ -47,7 +48,7 @@ class AiHistoryServiceTest {
     }
 
     @Test
-    void storesCompletedExchangeWithThirtyDaysAndOpaqueIds() {
+    void storesCompletedExchangeWithThirtyDaysAndOpaqueIds(org.springframework.boot.test.system.CapturedOutput output) {
         assertEquals(AiHistoryService.StoreResult.STORED,
                 service.storeCompleted(conversation, secret, "Pregunta", "Respuesta", "qwen2.5:1.5b"));
         var capture = ArgumentCaptor.forClass(AiConversationDocument.class);
@@ -61,6 +62,10 @@ class AiHistoryServiceTest {
         assertEquals(NOW.plus(Duration.ofDays(30)), document.expiresAt());
         assertFalse(document.toString().contains("Pregunta"));
         assertFalse(document.toString().contains(secret));
+        assertTrue(output.getOut().contains("result=STORED"));
+        assertFalse(output.getAll().contains(secret));
+        assertFalse(output.getAll().contains(conversation));
+        assertFalse(output.getAll().contains("Pregunta"));
     }
 
     @Test
@@ -97,7 +102,7 @@ class AiHistoryServiceTest {
     }
 
     @Test
-    void infrastructureFailureIsExplicitAndNotRetried() {
+    void infrastructureFailureIsExplicitAndNotRetried(org.springframework.boot.test.system.CapturedOutput output) {
         doThrow(new DataAccessResourceFailureException("internal detail")).when(repository).insertAndRenew(any());
         when(repository.findActive(anyString(), anyString(), any(), anyInt(), anyInt()))
                 .thenThrow(new DataAccessResourceFailureException("internal detail"));
@@ -106,6 +111,10 @@ class AiHistoryServiceTest {
         assertFalse(page.available()); assertTrue(page.content().isEmpty());
         verify(repository, times(1)).insertAndRenew(any());
         verify(repository, times(1)).findActive(anyString(), anyString(), any(), anyInt(), anyInt());
+        assertTrue(output.getOut().contains("result=UNAVAILABLE operation=WRITE"));
+        assertTrue(output.getOut().contains("result=UNAVAILABLE operation=READ"));
+        assertFalse(output.getAll().contains("internal detail"));
+        assertFalse(output.getAll().contains(secret));
     }
 
     private AiConversationDocument document() {

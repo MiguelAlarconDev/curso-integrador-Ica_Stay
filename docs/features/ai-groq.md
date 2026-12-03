@@ -69,6 +69,9 @@ Referencia del protocolo: [documentación oficial de Groq](https://console.groq.
 
 ## Resultado de validación — 2026-12-02
 
+La corrección posterior del filtro y el diagnóstico de persistencia se describen
+en [IA-07.2.1](ai-history-persistence.md); no modifica el protocolo del proveedor.
+
 `mvn.cmd -f backend/pom.xml '-Dtest=Ai*Test,Ollama*Test,Groq*Test' test`:
 165 casos, 153 aprobados, 12 omitidos, cero fallos y errores. Los omitidos requieren
 PostgreSQL/MongoDB aislados no habilitados en esta ejecución. Groq y Ollama se

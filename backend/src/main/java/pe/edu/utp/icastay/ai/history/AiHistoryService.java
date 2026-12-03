@@ -39,9 +39,10 @@ public class AiHistoryService {
                 conversationId, AnonymousOwnerReference.derive(sessionSecret), question, answer, model, now, now.plus(RETENTION));
         try {
             repository.insertAndRenew(document);
+            LOG.info("AI_HISTORY result=STORED");
             return StoreResult.STORED;
         } catch (DataAccessException exception) {
-            LOG.warn("Historial IA temporalmente no disponible para escritura");
+            LOG.warn("AI_HISTORY result=UNAVAILABLE operation=WRITE");
             return StoreResult.UNAVAILABLE;
         }
     }
@@ -54,7 +55,7 @@ public class AiHistoryService {
             var documents = repository.findActive(owner, conversationId, clock.instant(), page, size);
             return new HistoryPage(true, documents.subList(0, Math.min(documents.size(), size)), page, size, documents.size() > size);
         } catch (DataAccessException exception) {
-            LOG.warn("Historial IA temporalmente no disponible para lectura");
+            LOG.warn("AI_HISTORY result=UNAVAILABLE operation=READ");
             return new HistoryPage(false, List.of(), page, size, false);
         }
     }

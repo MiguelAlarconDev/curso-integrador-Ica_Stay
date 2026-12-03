@@ -14,6 +14,24 @@ import pe.edu.utp.icastay.ai.history.AiHistoryService;
 import tools.jackson.databind.json.JsonMapper;
 
 class AiContextAndCancellationTest {
+    @Test void completionRunsOnlyAfterSuccessfulFlushForAnonymousSession() throws Exception {
+        var service = mock(AiChatService.class);
+        var sessions = new AiSessionService("", false, "http://localhost:4200");
+        var controller = new AiChatController(service, sessions, mock(AiHistoryService.class), JsonMapper.builder().build());
+        var request = new AiChatRequest("¿Cómo reservar?");
+        var answer = new AiChatResponse("Consulta el catálogo");
+        when(service.chat(eq(request), any())).thenReturn(answer);
+        var response = mock(HttpServletResponse.class);
+        var stream = mock(ServletOutputStream.class);
+        when(response.getOutputStream()).thenReturn(stream);
+        controller.chat(request, new MockHttpServletRequest(), response);
+        var order = inOrder(service, stream, response);
+        order.verify(service).chat(eq(request), any());
+        order.verify(stream).write(any(byte[].class));
+        order.verify(response).flushBuffer();
+        order.verify(service).completed(eq(request), eq(answer), any());
+    }
+
     @Test void keepsOnlyFiveRecentPairsInChronologicalOrderWithFixedRoles() {
         var turns = IntStream.range(0, 8).mapToObj(i -> new OllamaContextTurn("Pregunta " + i, "Respuesta " + i)).toList();
         var messages = OllamaClient.contextMessages("Actual", turns);

@@ -149,6 +149,18 @@ class AiAnonymousConversationTest {
         mvc.perform(post("/api/v1/ai/conversations/current")).andExpect(status().isUnauthorized());
     }
 
+    @Test void anonymousGenericReservationsAndSecurityGuidanceAreStored() throws Exception {
+        when(ollama.chat(anyString())).thenReturn("Puedes reservar desde IcaStay. No compartas tu contraseña.");
+        var result = chat(null, "¿Cómo puedo reservar?");
+        assertEquals(1, stored.size());
+        assertEquals("qwen2.5:1.5b", stored.getFirst().model());
+        mvc.perform(get("/api/v1/ai/conversations/current").cookie(cookie(result)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        when(ollama.chat(anyString(), anyList())).thenReturn("correo: synthetic@example.test");
+        chat(cookie(result), "Otra pregunta");
+        assertEquals(1, stored.size());
+    }
+
     @Test void sensitiveContentAndIncompleteGenerationAreNotStored() throws Exception {
         chat(null, "Mi contraseña es ejemplo"); assertTrue(stored.isEmpty());
         when(ollama.chat("Pregunta")).thenThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.GATEWAY_TIMEOUT));

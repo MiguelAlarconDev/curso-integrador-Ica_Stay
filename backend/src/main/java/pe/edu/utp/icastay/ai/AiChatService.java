@@ -6,6 +6,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AiChatService {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AiChatService.class);
     private final AiProvider provider;
     private final pe.edu.utp.icastay.ai.history.AiHistoryService history;
     private final pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog;
@@ -40,7 +41,14 @@ public class AiChatService {
     }
 
     public void completed(AiChatRequest request, AiChatResponse response, AiSessionService.Session session) {
-        if (Thread.currentThread().isInterrupted() || !AiHistoryPrivacy.mayStore(request.message(), response.answer())) return;
+        if (Thread.currentThread().isInterrupted()) {
+            LOG.info("AI_HISTORY result=SKIPPED_INTERRUPTED");
+            return;
+        }
+        if (!AiHistoryPrivacy.mayStore(request.message(), response.answer())) {
+            LOG.info("AI_HISTORY result=SKIPPED_PRIVACY");
+            return;
+        }
         history.storeCompleted(session.conversationId(), session.secret(), request.message().strip(), response.answer(),
                 response.source() == null ? provider.model() : response.source());
     }

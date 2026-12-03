@@ -1,14 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { catchError, map, throwError, timeout, TimeoutError } from 'rxjs';
-import { API_BASE_URL } from '../api.config';
+import { AI_API_BASE_URL } from '../api.config';
 import { AiChatResponse, AiConversationPage } from '../models/ai-chat';
 import { readAiCatalog } from '../models/ai-catalog-validation';
 
 @Injectable({ providedIn: 'root' })
 export class AiChatService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
+  private readonly baseUrl = inject(AI_API_BASE_URL);
 
   currentConversation() {
     return this.http.get<AiConversationPage>(`${this.baseUrl.replace(/\/$/, '')}/api/v1/ai/conversations/current`, {

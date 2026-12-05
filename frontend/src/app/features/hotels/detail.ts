@@ -1,3 +1,5 @@
+import { LucideArrowLeft, LucideCalendarDays, LucideCompass, LucideMapPin, LucideRefreshCw, LucideUsers } from '@lucide/angular';
+import { DsButton, DsSkeleton, DsState } from '../../shared/ui';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -11,8 +13,9 @@ import { Availability } from './availability';
 import { PhotoCarousel } from '../../shared/photo-carousel/photo-carousel';
 
 @Component({
-  selector: 'app-hotel-detail', imports: [RichText, RouterLink, SiteHeader, SiteFooter, Availability, PhotoCarousel],
-  templateUrl: './detail.html', styleUrl: './hotels.css', changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-hotel-detail', imports: [RichText, RouterLink, SiteHeader, SiteFooter, Availability, PhotoCarousel, DsButton, DsSkeleton, DsState,
+    LucideArrowLeft, LucideCalendarDays, LucideCompass, LucideMapPin, LucideRefreshCw, LucideUsers],
+  templateUrl: './detail.html', styleUrls: ['./hotels.css', './detail.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HotelDetail implements OnInit {
   private readonly service = inject(HotelService);

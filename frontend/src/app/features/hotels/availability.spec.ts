@@ -85,4 +85,19 @@ describe('Availability', () => {
     page.querySelector<HTMLButtonElement>('.retry-rooms')!.click(); http.expectOne(r => r.url === api).flush([room]); fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
+
+  it('Frontend 3.0: shows skeletons while loading and marks the selected room with a badge', () => {
+    const { valid, submit, http, fixture, page } = setup(); valid(); submit();
+    expect(page.querySelectorAll('.room-skeleton').length).toBe(2);
+    http.expectOne(r => r.url === api).flush([room]); fixture.detectChanges();
+    expect(page.querySelector('.room-skeleton')).toBeNull();
+    expect(page.querySelector('.room-capacity')!.textContent).toContain('Capacidad: 2 huéspedes');
+    expect(page.querySelector('.price')!.textContent).toContain('100.00 PEN');
+    expect(page.querySelector('ds-badge')).toBeNull();
+    page.querySelector<HTMLButtonElement>('.select-room')!.click(); fixture.detectChanges();
+    expect(page.querySelector('.room-card.selected ds-badge')!.textContent).toContain('Seleccionada');
+    expect(page.querySelector('.room-card.selected .room-aside .price')).not.toBeNull();
+    expect(page.querySelector('.room-card.selected .room-aside .select-room')).not.toBeNull();
+    expect(page.querySelector('.select-room')!.getAttribute('aria-pressed')).toBe('true');
+  });
 });

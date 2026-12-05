@@ -1,35 +1,50 @@
-<section aria-labelledby="booking-title" [attr.aria-busy]="sending()" class="booking panel">
-  <span class="eyebrow">Tu reserva</span>
-  <h2 id="booking-title" class="panel-title">Revisa tu reserva</h2>
+<section aria-labelledby="booking-title" [attr.aria-busy]="sending()" class="booking" [class.is-created]="!!result()">
+  <header class="booking-head">
+    <span class="booking-icon" aria-hidden="true">@if (result()) {<svg lucideCircleCheck [size]="22" />} @else {<svg lucideReceipt [size]="22" />}</span>
+    <div><span class="eyebrow">Tu reserva</span><h2 id="booking-title" class="panel-title">Revisa tu reserva</h2></div>
+  </header>
   @if (result(); as result) {
-    <p role="status" class="alert alert-info"><span class="badge badge-pending_payment">Pendiente de pago</span> Reserva creada, pendiente de pago. No está confirmada.</p>
-    <dl class="summary-list"><dt>Identificador</dt><dd>{{ result.id }}</dd><dt>Hotel</dt><dd>{{ hotelName() }}</dd><dt>Habitación (ID)</dt><dd>{{ result.roomId }}</dd>
-      <dt>Entrada / salida</dt><dd>{{ result.checkIn }} / {{ result.checkOut }}</dd><dt>Huéspedes</dt><dd>{{ result.guests }}</dd>
-      <dt>Importe real</dt><dd class="price">{{ result.totalAmount | number:'1.2-2' }} {{ result.currency }}</dd>
-      <dt>Estado</dt><dd>{{ result.status }}</dd><dt>Retención hasta (UTC)</dt><dd><strong>{{ result.expiresAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</strong></dd></dl>
+    <p role="status" class="notice notice-pending"><ds-badge tone="warning"><svg lucideClock [size]="14" aria-hidden="true" />Pendiente de pago</ds-badge> Reserva creada, pendiente de pago. No está confirmada.</p>
+    <dl class="summary-list">
+      <div><dt>Identificador</dt><dd class="mono">{{ result.id }}</dd></div>
+      <div><dt>Hotel</dt><dd>{{ hotelName() }}</dd></div>
+      <div><dt>Habitación (ID)</dt><dd class="mono">{{ result.roomId }}</dd></div>
+      <div><dt>Entrada / salida</dt><dd>{{ result.checkIn }} / {{ result.checkOut }}</dd></div>
+      <div><dt>Huéspedes</dt><dd>{{ result.guests }}</dd></div>
+      <div><dt>Estado</dt><dd>{{ result.status }}</dd></div>
+      <div class="total-row"><dt>Importe real</dt><dd class="price">{{ result.totalAmount | number:'1.2-2' }} {{ result.currency }}</dd></div>
+      <div class="hold-row"><dt><svg lucideTimer [size]="16" aria-hidden="true" />Retención hasta (UTC)</dt><dd><strong>{{ result.expiresAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</strong></dd></div>
+    </dl>
     <p class="help-text">La retención dura 15 minutos desde su creación. Esta pantalla no procesa pagos ni cambia el estado al vencer.</p>
   } @else {
-    <dl class="summary-list">
-      <dt>Hotel</dt><dd>{{ hotelName() }} · Habitación {{ room().number }}</dd>
-      <dt>Estancia</dt><dd>{{ query().checkIn }} → {{ query().checkOut }} · {{ query().guests }} huéspedes · {{ nights() }} noches</dd>
-      <dt>Precio por noche</dt><dd>{{ room().pricePerNight | number:'1.2-2' }} {{ room().currency }}</dd>
-      <dt>Total estimado</dt><dd class="price">{{ nights() * room().pricePerNight | number:'1.2-2' }} {{ room().currency }}</dd>
+    <div class="stay-summary">
+      <p class="stay-room"><svg lucideBedDouble [size]="18" aria-hidden="true" /><span><strong>{{ hotelName() }}</strong> · Habitación {{ room().number }}</span></p>
+      <ul class="stay-chips" aria-label="Datos de la estancia">
+        <li><svg lucideCalendarDays [size]="16" aria-hidden="true" />{{ query().checkIn }} → {{ query().checkOut }}</li>
+        <li><svg lucideUsers [size]="16" aria-hidden="true" />{{ query().guests }} huéspedes</li>
+        <li><svg lucideClock [size]="16" aria-hidden="true" />{{ nights() }} noches</li>
+      </ul>
+    </div>
+    <dl class="summary-list price-breakdown">
+      <div><dt>Precio por noche</dt><dd>{{ room().pricePerNight | number:'1.2-2' }} {{ room().currency }}</dd></div>
+      <div><dt>Noches</dt><dd>× {{ nights() }}</dd></div>
+      <div class="total-row"><dt>Total estimado</dt><dd class="price">{{ nights() * room().pricePerNight | number:'1.2-2' }} {{ room().currency }}</dd></div>
     </dl>
     <p class="help-text">Importe estimado: {{ nights() * room().pricePerNight | number:'1.2-2' }} {{ room().currency }}. El servidor determina el importe final.</p>
     @if (!uncertain()) {
-      @if (!auth.isAuthenticated()) { <button class="btn btn-primary login-booking" (click)="login()">Iniciar sesión para reservar</button> }
-      @else if (!auth.hasRole('USER')) { <p role="alert" class="alert alert-error">Solo los huéspedes con rol USER pueden reservar.</p> }
+      @if (!auth.isAuthenticated()) { <button dsButton class="login-booking wide" (click)="login()"><svg lucideLogIn [size]="18" aria-hidden="true" />Iniciar sesión para reservar</button> }
+      @else if (!auth.hasRole('USER')) { <p role="alert" class="notice notice-error">Solo los huéspedes con rol USER pueden reservar.</p> }
       @else {
         <form (submit)="$event.preventDefault(); submit()" class="booking-form">
           <label class="check"><input type="checkbox" [formControl]="confirmed" [attr.disabled]="sending() ? '' : null"> Confirmo las fechas, huéspedes e importe estimado. La reserva quedará pendiente de pago.</label>
-          <button class="btn btn-primary create-booking" [disabled]="sending() || !confirmed.value || conflict()">{{ sending() ? 'Enviando…' : 'Crear reserva pendiente de pago' }}</button>
+          <button dsButton class="create-booking wide" [loading]="sending()" [disabled]="!confirmed.value || conflict()">@if (!sending()) {<svg lucideShieldCheck [size]="18" aria-hidden="true" />}{{ sending() ? 'Enviando…' : 'Crear reserva pendiente de pago' }}</button>
         </form>
       }
     }
   }
-  @if (error()) { <p role="alert" class="alert alert-error">{{ error() }}</p> }
+  @if (error()) { <p role="alert" class="notice notice-error"><svg lucideCircleExclamationPoint [size]="18" aria-hidden="true" />{{ error() }}</p> }
   <div class="booking-actions">
-    @if (result() || uncertain()) { <a class="btn btn-outline history-link" routerLink="/my-reservations">Consultar mis reservas</a> }
-    @if (!sending() && !uncertain() && !result()) { <button class="btn btn-outline refresh-rooms" (click)="refresh.emit()">Consultar disponibilidad nuevamente</button> }
+    @if (result() || uncertain()) { <a dsButton [variant]="result() ? 'primary' : 'secondary'" class="history-link" routerLink="/my-reservations"><svg lucideCalendarDays [size]="18" aria-hidden="true" />Consultar mis reservas</a> }
+    @if (!sending() && !uncertain() && !result()) { <button dsButton variant="ghost" class="refresh-rooms" (click)="refresh.emit()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Consultar disponibilidad nuevamente</button> }
   </div>
 </section>

@@ -8,10 +8,14 @@ import { AuthService } from '../../core/services/auth.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { AvailabilityQuery, RoomView } from '../../core/models/room';
 import { ReservationView, maxGuestsFor } from '../../core/models/reservation';
+import { LucideBedDouble, LucideCalendarDays, LucideCircleCheck, LucideCircleExclamationPoint, LucideClock, LucideLogIn, LucideReceipt, LucideRefreshCw,
+  LucideShieldCheck, LucideTimer, LucideUsers } from '@lucide/angular';
+import { DsBadge, DsButton } from '../../shared/ui';
 import { bookingReturn } from '../../core/auth/booking-return';
 
-@Component({ selector: 'app-booking', imports: [ReactiveFormsModule, DecimalPipe, DatePipe, RouterLink],
-  templateUrl: './booking.html', styleUrl: './hotels.css', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-booking', imports: [ReactiveFormsModule, DecimalPipe, DatePipe, RouterLink, DsButton, DsBadge, LucideBedDouble, LucideCalendarDays,
+    LucideCircleCheck, LucideCircleExclamationPoint, LucideClock, LucideLogIn, LucideReceipt, LucideRefreshCw, LucideShieldCheck, LucideTimer, LucideUsers],
+  templateUrl: './booking.html', styleUrls: ['./booking.css', './booking-states.css'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class Booking {
   readonly room = input.required<RoomView>();
   readonly query = input.required<AvailabilityQuery>();

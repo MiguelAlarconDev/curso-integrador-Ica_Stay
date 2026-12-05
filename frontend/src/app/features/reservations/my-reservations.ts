@@ -9,10 +9,14 @@ import { UserReservationPage, UserReservationView } from '../../core/models/rese
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { ReservationState } from './reservation-state';
+import { HotelCover } from '../../shared/hotel-cover/hotel-cover';
+import { DsButton, DsSkeleton, DsState } from '../../shared/ui';
+import { LucideArrowLeft, LucideArrowRight, LucideCalendarDays, LucideChevronLeft, LucideChevronRight, LucideCompass, LucideRefreshCw, LucideUsers } from '@lucide/angular';
 import { ReservationPayment } from './reservation-payment';
 
-@Component({ selector: 'app-my-reservations', imports: [RouterLink, DatePipe, DecimalPipe, SiteHeader, SiteFooter, ReservationState, ReservationPayment],
-  templateUrl: './my-reservations.html', styleUrl: './my-reservations.css', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-my-reservations', imports: [RouterLink, DatePipe, DecimalPipe, SiteHeader, SiteFooter, ReservationState, ReservationPayment, HotelCover,
+    DsButton, DsSkeleton, DsState, LucideArrowLeft, LucideArrowRight, LucideCalendarDays, LucideChevronLeft, LucideChevronRight, LucideCompass, LucideRefreshCw, LucideUsers],
+  templateUrl: './my-reservations.html', styleUrls: ['./my-reservations.css', './my-reservations-detail.css'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class MyReservations implements OnInit {
   private readonly service = inject(ReservationService);
   private readonly auth = inject(AuthService);
@@ -26,6 +30,8 @@ export class MyReservations implements OnInit {
   protected readonly error = signal('');
   protected readonly result = signal<UserReservationPage | null>(null);
   protected readonly detail = signal<UserReservationView | null>(null);
+  /** Referential image when the hotel has no public cover (labelled by HotelCover). */
+  protected readonly fallback = { src: '/images/home/hotel-dunas.webp', alt: 'Imagen referencial: piscina con palmeras y dunas al fondo' };
 
   constructor() {
     effect(() => {

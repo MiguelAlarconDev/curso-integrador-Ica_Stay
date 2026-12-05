@@ -1,3 +1,5 @@
+import { LucideArrowRight, LucideChevronLeft, LucideChevronRight, LucideCompass, LucideHotel, LucideMapPin, LucideRefreshCw, LucideSearch } from '@lucide/angular';
+import { DsButton, DsSkeleton, DsState } from '../../shared/ui';
 import { RichTextPlainPipe } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,8 +20,9 @@ const FALLBACKS: CoverFallback[] = [
 ];
 
 @Component({
-  selector: 'app-hotel-catalog', imports: [RichTextPlainPipe, RouterLink, ReactiveFormsModule, SiteHeader, SiteFooter, HotelCover],
-  templateUrl: './catalog.html', styleUrls: ['./hotels.css', './catalog.css'], changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-hotel-catalog', imports: [RichTextPlainPipe, RouterLink, ReactiveFormsModule, SiteHeader, SiteFooter, HotelCover, DsButton, DsSkeleton, DsState,
+    LucideArrowRight, LucideChevronLeft, LucideChevronRight, LucideCompass, LucideHotel, LucideMapPin, LucideRefreshCw, LucideSearch],
+  templateUrl: './catalog.html', styleUrls: ['./hotels.css', './catalog.css', './catalog-results.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HotelCatalog implements OnInit {
   private readonly service = inject(HotelService);

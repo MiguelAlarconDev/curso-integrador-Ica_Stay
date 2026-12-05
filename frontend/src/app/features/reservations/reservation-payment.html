@@ -1,24 +1,40 @@
 <section class="payment" aria-label="Pago simulado de la reserva" [attr.aria-busy]="busy() || !!operation()?.pending">
-  <h3>Pago de prueba</h3>
-  <p>Esta es una simulación: no se cobra dinero ni se solicitan datos de tarjeta.</p>
-  <button type="button" class="btn btn-outline pay-toggle" [disabled]="!canPay()"
-    [attr.aria-expanded]="expanded()" aria-controls="payment-actions" (click)="expanded.set(true)">Pagar (simulación)</button>
+  <header class="pay-head">
+    <span class="pay-icon" aria-hidden="true"><svg lucideCreditCard [size]="20" /></span>
+    <div><h3>Pago de prueba</h3><p class="pay-sub">Esta es una simulación: no se cobra dinero ni se solicitan datos de tarjeta.</p></div>
+    <ds-badge tone="info">Simulación</ds-badge>
+  </header>
+  <div class="pay-summary">
+    <dl>
+      <div><dt>{{ reservation().hotelName }} · Habitación {{ reservation().roomNumber }}</dt><dd>{{ reservation().checkIn }} → {{ reservation().checkOut }}</dd></div>
+      <div><dt>Precio por noche</dt><dd>{{ reservation().nightlyPriceSnapshot | number:'1.2-2' }} {{ reservation().currency }}</dd></div>
+      <div><dt>Huéspedes</dt><dd>{{ reservation().guests }}</dd></div>
+      <div class="pay-total"><dt>Total a pagar</dt><dd>{{ reservation().totalAmount | number:'1.2-2' }} {{ reservation().currency }}</dd></div>
+    </dl>
+    @if (countdown(); as time) {
+      <p class="pay-timer" [class.is-low]="lowTime()"><svg lucideTimer [size]="16" aria-hidden="true" />Tiempo de retención restante: <strong role="timer" aria-live="off">{{ time }}</strong></p>
+    }
+  </div>
+  <div class="pay-method"><svg lucideShieldCheck [size]="18" aria-hidden="true" /><span><strong>Método: pago simulado.</strong> Sin pasarela real ni datos bancarios.</span></div>
+  <button dsButton class="pay-toggle" [variant]="expanded() ? 'secondary' : 'primary'" [disabled]="!canPay()"
+    [attr.aria-expanded]="expanded()" aria-controls="payment-actions" (click)="expanded.set(true)"><svg lucideCreditCard [size]="18" aria-hidden="true" />Pagar (simulación)</button>
   @if (expanded()) {
     <div id="payment-actions" class="actions">
-      <button type="button" class="btn btn-primary approve-payment" [disabled]="!canPay()" (click)="simulate('APPROVED')">Simular pago aprobado</button>
-      <button type="button" class="btn btn-outline reject-payment" [disabled]="!canPay()" (click)="simulate('REJECTED')">Simular pago rechazado</button>
+      <button dsButton class="approve-payment" [disabled]="!canPay()" (click)="simulate('APPROVED')"><svg lucideCircleCheck [size]="18" aria-hidden="true" />Simular pago aprobado</button>
+      <button dsButton variant="secondary" class="reject-payment" [disabled]="!canPay()" (click)="simulate('REJECTED')"><svg lucideCircleX [size]="18" aria-hidden="true" />Simular pago rechazado</button>
     </div>
   }
-  @if (busy() || operation()?.pending) { <p role="status">Procesando solicitud… No vuelvas a enviarla.</p> }
-  @if (message()) { <p role="status">{{ message() }}</p> }
-  @if (error()) { <p role="alert">{{ error() }}</p> }
-  @if (reservation().status !== 'PENDING_PAYMENT') { <p>El estado actual de la reserva no permite pagos.</p> }
-  @else if (expired()) { <p>La retención ha expirado. No se puede simular el pago.</p> }
+  @if (busy() || operation()?.pending) { <p role="status" class="pay-note is-processing"><span class="spinner" aria-hidden="true"></span>Procesando solicitud… No vuelvas a enviarla.</p> }
+  @if (message()) { <p role="status" class="pay-note" [class.is-success]="reservation().status === 'CONFIRMED'" [class.is-warning]="reservation().status !== 'CONFIRMED'">
+    @if (reservation().status === 'CONFIRMED') {<svg lucideCircleCheck [size]="18" aria-hidden="true" />}{{ message() }}</p> }
+  @if (error()) { <p role="alert" class="pay-note is-error"><svg lucideCircleExclamationPoint [size]="18" aria-hidden="true" />{{ error() }}</p> }
+  @if (reservation().status !== 'PENDING_PAYMENT') { <p class="pay-hint">El estado actual de la reserva no permite pagos.</p> }
+  @else if (expired()) { <p class="pay-hint">La retención ha expirado. No se puede simular el pago.</p> }
   @if (operation()?.needsVerification && reservation().status === 'PENDING_PAYMENT') {
-    <p>No se enviará otro pago mientras su resultado requiera verificación. Actualizar consulta únicamente el estado de la reserva.</p>
+    <p class="pay-hint">No se enviará otro pago mientras su resultado requiera verificación. Actualizar consulta únicamente el estado de la reserva.</p>
   }
   @if (operation()?.needsVerification || error()) {
-    <button type="button" class="btn btn-outline verify-payment" [disabled]="busy() || !!operation()?.pending"
-      (click)="refresh()">Actualizar detalle para verificar estado</button>
+    <button dsButton variant="secondary" class="verify-payment" [disabled]="busy() || !!operation()?.pending"
+      (click)="refresh()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Actualizar detalle para verificar estado</button>
   }
 </section>

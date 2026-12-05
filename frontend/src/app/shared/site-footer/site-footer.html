@@ -1,6 +1,9 @@
 <footer class="container">
   <div class="footer-top">
-    <a class="brand" routerLink="/">{{ home() ? 'IcaStay' : 'Ica Stay' }}<span>Ica, Perú</span></a>
+    <div class="footer-brand">
+      <a class="brand" routerLink="/">{{ home() ? 'IcaStay' : 'Ica Stay' }}<span>Ica, Perú</span></a>
+      <p class="tagline">Alojarse. Explorar. Volver.</p>
+    </div>
     <nav aria-label="Navegación del pie de página">
       <a href="#alojamientos">Alojamientos</a>
       <a href="#sobre-el-proyecto">Sobre el proyecto</a>
@@ -8,7 +11,7 @@
     </nav>
   </div>
   <div class="footer-notes">
-    <p id="sobre-el-proyecto">Proyecto universitario · Curso Integrador I.<br>Primera propuesta de la plataforma de alojamientos en Ica.</p>
-    <p id="contacto">Contacto<br>El canal de contacto estará disponible próximamente.</p>
+    <p id="sobre-el-proyecto"><strong>Sobre el proyecto</strong>Proyecto universitario · Curso Integrador I.<br>Primera propuesta de la plataforma de alojamientos en Ica.</p>
+    <p id="contacto"><strong>Contacto</strong>El canal de contacto estará disponible próximamente.</p>
   </div>
 </footer>

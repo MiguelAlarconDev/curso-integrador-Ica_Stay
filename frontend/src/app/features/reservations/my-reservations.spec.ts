@@ -26,7 +26,10 @@ describe('My reservations', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()] });
   });
-  afterEach(() => { TestBed.inject(HttpTestingController).verify(); sessionStorage.clear(); });
+  afterEach(() => {
+    // Reservation cards and detail load public hotel covers (HotelCover); they are not under test here.
+    TestBed.inject(HttpTestingController).match(request => request.url.endsWith('/photos')).filter(request => !request.cancelled).forEach(request => request.flush([]));
+    TestBed.inject(HttpTestingController).verify(); sessionStorage.clear(); });
   const http = () => TestBed.inject(HttpTestingController);
   const list = () => http().expectOne(request => request.url === `${api}/me`);
   const page = (h: RouterTestingHarness) => h.routeNativeElement!;
@@ -117,5 +120,15 @@ describe('My reservations', () => {
     session(); const h = await RouterTestingHarness.create('/my-reservations'); list().flush(result); h.detectChanges();
     await click(h, '.session button'); expect(TestBed.inject(Router).url).toBe('/login');
     expect(page(h).textContent).not.toContain('Hotel del Valle');
+  });
+
+  it('Frontend 3.0: shows skeletons, hotel covers and DS state badges', async () => {
+    session(); const h = await RouterTestingHarness.create('/my-reservations');
+    expect(page(h).querySelectorAll('.is-skeleton ds-skeleton').length).toBeGreaterThan(0);
+    list().flush({ ...result, content: [item, { ...item, id: 'ok', status: 'CONFIRMED', holdExpired: false }] }); h.detectChanges();
+    expect(page(h).querySelector('.is-skeleton')).toBeNull();
+    expect(page(h).querySelectorAll('.reservation-card app-hotel-cover').length).toBe(2);
+    expect(page(h).querySelector('ds-badge.ds-badge--danger')!.textContent).toContain('Pendiente de pago');
+    expect(page(h).querySelector('ds-badge.ds-badge--success')!.textContent).toContain('Confirmada');
   });
 });

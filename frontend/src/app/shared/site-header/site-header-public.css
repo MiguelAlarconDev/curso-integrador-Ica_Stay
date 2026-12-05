@@ -1,0 +1,29 @@
+/* Frontend 3.0 public header (home, catalog, detail): sticky, translucent ivory, DS tokens. */
+:host(.public-header) { position: sticky; top: 0; z-index: 50; background: rgb(250 247 242 / .92); border-bottom-color: var(--ds-color-border);
+  backdrop-filter: saturate(1.4) blur(10px); font-family: var(--ds-font-sans); }
+:host(.public-header) .header { min-height: 76px; gap: var(--ds-space-8); }
+:host(.public-header) .wordmark { color: var(--ds-color-primary); font: var(--ds-weight-bold) 1.75rem/1 var(--ds-font-display); letter-spacing: -.04em; }
+:host(.public-header) .wordmark span { font: var(--ds-weight-semibold) .58rem/1 var(--ds-font-sans); letter-spacing: .18em; margin-top: 6px; color: var(--ds-color-accent-text); }
+:host(.public-header) nav { gap: var(--ds-space-1); }
+:host(.public-header) nav a, :host(.public-header) .session a, :host(.public-header) .session button { display: inline-flex; align-items: center; gap: var(--ds-space-2);
+  min-height: 44px; padding: 0 var(--ds-space-3); border-radius: var(--ds-radius-pill); color: var(--ds-color-text); font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-medium); text-decoration: none; transition: background-color var(--ds-duration-fast) var(--ds-ease), color var(--ds-duration-fast) var(--ds-ease); }
+:host(.public-header) nav a:hover, :host(.public-header) .session button:hover { background: var(--ds-color-primary-soft); color: var(--ds-color-primary); text-decoration: none; }
+:host(.public-header) .session { display: flex; align-items: center; gap: var(--ds-space-2); max-width: none; padding-left: var(--ds-space-4); border-left-color: var(--ds-color-border); }
+:host(.public-header) .session-email { display: inline-flex; align-items: center; gap: var(--ds-space-1); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-color-text-muted); }
+:host(.public-header) .session a[href="/login"] { padding: 0 var(--ds-space-5); background: var(--ds-color-primary); color: var(--ds-color-on-primary); font-weight: var(--ds-weight-semibold); }
+:host(.public-header) .session a[href="/login"]:hover { background: var(--ds-color-primary-hover); }
+:host(.public-header) a:focus-visible, :host(.public-header) button:focus-visible { outline: none; box-shadow: var(--ds-focus-ring); }
+.menu-toggle { display: none; }
+@media (max-width: 1000px) {
+  :host(.public-header) .header { flex-wrap: wrap; min-height: 68px; gap: 0; padding-block: var(--ds-space-3); }
+  :host(.public-header) .wordmark { font-size: 1.5rem; }
+  :host(.public-header) .menu-toggle { display: inline-flex; align-items: center; gap: var(--ds-space-2); margin-left: auto; min-height: 44px; padding: 0 var(--ds-space-4);
+    border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-pill); color: var(--ds-color-primary); font-weight: var(--ds-weight-semibold); cursor: pointer; }
+  :host(.public-header) .navigation { display: none; width: 100%; }
+  :host(.public-header.menu-open) .navigation { display: grid; gap: var(--ds-space-3); margin-top: var(--ds-space-3); padding-block: var(--ds-space-3); border-top: 1px solid var(--ds-color-border); }
+  :host(.public-header) nav { order: initial; flex-direction: column; align-items: stretch; margin: 0; }
+  :host(.public-header) .session { flex-wrap: wrap; margin: 0; padding: var(--ds-space-3) 0 0; border-left: 0; border-top: 1px solid var(--ds-color-border); }
+  :host(.public-header) .session-email { flex-basis: 100%; max-width: none; padding-inline: var(--ds-space-3); }
+}
+@media (prefers-reduced-motion: reduce) { :host(.public-header) * { transition: none !important; } }

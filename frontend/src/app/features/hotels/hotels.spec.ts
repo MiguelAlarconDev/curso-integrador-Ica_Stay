@@ -55,6 +55,7 @@ describe('Public hotel catalog', () => {
     const h = await RouterTestingHarness.create('/hotels');
     list().flush({ ...result, content: [hotel, other], totalElements: 2, totalPages: 1 }); h.detectChanges();
     expect(page(h).querySelectorAll('article.card').length).toBe(2);
+    expect(page(h).querySelectorAll('article.card > .cover-link + .card-body + .card-cta a.view-hotel').length).toBe(2);
     const cover = { id: 'p1', url: `/api/v1/hotels/${hotel.id}/photos/p1/content`, isCover: true, position: 0, altText: '', width: 4, height: 3 };
     http().expectOne(`${api}/${hotel.id}/photos`).flush([cover]);
     http().expectOne(`${api}/${other.id}/photos`).flush({}, { status: 404, statusText: 'Not Found' }); h.detectChanges();
@@ -91,7 +92,7 @@ describe('Public hotel catalog', () => {
     const h = await RouterTestingHarness.create('/'); list().flush(result); h.detectChanges();
     expect(page(h).querySelector('a[href="/hotels"]')).not.toBeNull();
     expect(page(h).querySelector(`a[href="/hotels/${hotel.id}"]`)).not.toBeNull();
-    expect(page(h).querySelectorAll('.stay-main').length).toBe(1);
+    expect(page(h).querySelectorAll('.stay-main').length).toBe(0);
     for (const [control, value] of [['name', ' Oasis '], ['city', ' Ica ']]) {
       const input = page(h).querySelector<HTMLInputElement>(`[formControlName="${control}"]`)!;
       input.value = value; input.dispatchEvent(new Event('input'));
@@ -103,5 +104,38 @@ describe('Public hotel catalog', () => {
     expect(searchRequest.request.params.get('page')).toBe('0');
     searchRequest.flush(result);
     expect(TestBed.inject(Router).url).toBe('/hotels?name=Oasis&city=Ica&page=0');
+  });
+
+  describe('Frontend 3.0 public experience', () => {
+    it('uses the public header, skeletons, DS empty state and icon pagination in the catalog', async () => {
+      const h = await RouterTestingHarness.create('/hotels');
+      expect(page(h).querySelector('app-site-header.public-header')).not.toBeNull();
+      expect(page(h).querySelector('app-site-header.home-header')).toBeNull();
+      expect(page(h).querySelectorAll('.card-skeleton ds-skeleton').length).toBeGreaterThan(0);
+      expect(page(h).querySelector('.grid[aria-hidden="true"]')).not.toBeNull();
+      list().flush({ ...result, content: [], totalElements: 0, totalPages: 0 }); h.detectChanges();
+      expect(page(h).querySelector('ds-state.ds-state--empty')!.textContent).toContain('No hay hoteles');
+      expect(page(h).querySelector('.card-skeleton')).toBeNull();
+    });
+
+    it('shows catalog errors in a DS alert with retry', async () => {
+      const h = await RouterTestingHarness.create('/hotels');
+      list().flush({}, { status: 500, statusText: 'Error' }); h.detectChanges();
+      const state = page(h).querySelector('ds-state')!;
+      expect(state.getAttribute('role')).toBe('alert'); expect(state.querySelector('.retry')).not.toBeNull();
+      await click(h, '.retry'); list().flush(result); h.detectChanges();
+      expect(page(h).querySelector('ds-state')).toBeNull(); expect(page(h).querySelectorAll('article.card').length).toBe(1);
+    });
+
+    it('presents the detail planning card with real data, the guest rule and an availability anchor', async () => {
+      const h = await RouterTestingHarness.create('/hotels/' + hotel.id);
+      expect(page(h).querySelector('.detail-skeleton[aria-hidden="true"]')).not.toBeNull();
+      http().expectOne(`${api}/${hotel.id}`).flush(hotel); h.detectChanges();
+      const facts = page(h).querySelector('.detail-facts')!;
+      expect(facts.textContent).toContain('Calle 1'); expect(facts.textContent).toContain('Hasta 4 por reserva');
+      expect(facts.querySelector('a[dsButton]')!.getAttribute('href')).toBe('#availability-title');
+      expect(page(h).querySelector('#availability-title')).not.toBeNull();
+      expect(page(h).textContent).not.toMatch(/estrellas|valoraci|rese[ñn]a/i);
+    });
   });
 });

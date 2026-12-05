@@ -1,0 +1,13 @@
+/* Frontend 3.0 reservation detail: photo card with data grid beside the simulated checkout. */
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: var(--ds-space-6); align-items: start; }
+.detail-card { overflow: hidden; background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-lg); }
+.detail-photo { aspect-ratio: 16 / 9; }
+.detail-body { padding: clamp(var(--ds-space-5), 3vw, var(--ds-space-8)); }
+.panel-title { margin: var(--ds-space-1) 0 var(--ds-space-3); font: var(--ds-weight-bold) var(--ds-text-2xl)/1.2 var(--ds-font-display); }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--ds-space-4) var(--ds-space-5); margin: var(--ds-space-5) 0 0;
+  padding-top: var(--ds-space-5); border-top: 1px solid var(--ds-color-border); }
+.detail-grid dt { margin-bottom: var(--ds-space-1); color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-wide); text-transform: uppercase; }
+.detail-grid dd { margin: 0; font-size: var(--ds-text-sm); }
+.mono { font-family: ui-monospace, monospace; font-size: var(--ds-text-xs) !important; }
+.detail-payment { position: sticky; top: 96px; }
+@media (max-width: 960px) { .detail-layout { grid-template-columns: minmax(0, 1fr); } .detail-payment { position: static; } }

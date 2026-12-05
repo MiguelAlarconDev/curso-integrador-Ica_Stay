@@ -36,7 +36,10 @@ describe('Reservation simulated payments', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()] });
   });
-  afterEach(() => { http().verify(); sessionStorage.clear(); vi.restoreAllMocks(); });
+  afterEach(() => {
+    // The detail card loads the public hotel cover (HotelCover); it is not under test here.
+    http().match(request => request.url.endsWith('/photos')).filter(request => !request.cancelled).forEach(request => request.flush([]));
+    http().verify(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
   it('sends only the contract with JWT and refreshes APPROVED from backend', async () => {
     const h = await open();
@@ -169,5 +172,14 @@ describe('Reservation simulated payments', () => {
   it('retains the authentication guard', async () => {
     await RouterTestingHarness.create('/my-reservations/own');
     expect(TestBed.inject(Router).url).toBe('/login'); http().expectNone(() => true);
+  });
+
+  it('Frontend 3.0: shows the order summary and the existing hold countdown without card fields', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const h = await open();
+    expect(page(h).querySelector('.pay-total')!.textContent).toContain('251.00 PEN');
+    expect(page(h).querySelector('[role="timer"]')!.textContent).toBe('15:00');
+    expect(page(h).querySelector('input, select, textarea')).toBeNull();
+    expect(page(h).querySelector('.pay-head ds-badge')!.textContent).toContain('Simulación');
   });
 });

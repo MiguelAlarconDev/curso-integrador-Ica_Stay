@@ -2,50 +2,71 @@
 <main id="contenido" tabindex="-1">
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-scene">
-      <img class="hero-photo" src="/images/home/hero-ica.webp" alt="Palmeras y dunas reflejadas en la laguna de Huacachina" width="280" height="180" fetchpriority="high">
+      <img class="hero-photo" src="/images/home/hero-ica.webp" srcset="/images/home/hero-ica-960.webp 960w, /images/home/hero-ica.webp 1891w" sizes="100vw"
+        alt="Palmeras y dunas reflejadas en la laguna de Huacachina" width="1891" height="831" fetchpriority="high" decoding="async">
       <div class="container hero-copy">
-        <span class="eyebrow">UN LUGAR PARA QUEDARTE · ICA, PERÚ</span>
+        <span class="eyebrow hero-eyebrow"><svg lucideMapPin [size]="16" aria-hidden="true" />UN LUGAR PARA QUEDARTE · ICA, PERÚ</span>
         <h1 id="hero-title">Encuentra dónde quedarte <em>en Ica.</em></h1>
         <p>Hoteles y alojamientos para descubrir la región a tu manera.</p>
-        <a class="text-link" href="#alojamientos">Descubre los alojamientos <span aria-hidden="true">↓</span></a>
+        <div class="hero-actions">
+          <a dsButton routerLink="/hotels">Ver todos los hoteles<svg lucideArrowRight [size]="18" aria-hidden="true" /></a>
+          <a class="hero-link" href="#alojamientos">Descubre los alojamientos <span aria-hidden="true">↓</span></a>
+        </div>
       </div>
     </div>
     <div class="container hero-search"><app-search-bar [home]="true" /></div>
   </section>
+
+  <section class="container highlights" aria-label="Cómo funciona Ica Stay">
+    <div class="highlight"><svg lucideCamera [size]="22" aria-hidden="true" /><p><strong>Fotografías de cada hotel</strong>Cuando un hotel aún no publica fotos, lo indicamos con una imagen referencial.</p></div>
+    <div class="highlight"><svg lucideCalendarDays [size]="22" aria-hidden="true" /><p><strong>Disponibilidad por fechas</strong>Consulta habitaciones, capacidad y precio por noche en la ficha del hotel.</p></div>
+    <div class="highlight"><svg lucideShieldCheck [size]="22" aria-hidden="true" /><p><strong>Reserva sin sorpresas</strong>Tu reserva queda pendiente de pago con una retención de 15 minutos.</p></div>
+  </section>
+
   <section id="alojamientos" class="container section" aria-labelledby="stays-title">
     <div class="section-heading">
-      <div><span class="eyebrow">DÓNDE QUEDARTE</span><h2 id="stays-title">Hospedajes para<br>descubrir Ica</h2></div>
-      <p>Distintas formas de habitar la región.<br><span class="preview-note">Si un hotel aún no publica fotografías, mostramos una imagen referencial.</span></p>
+      <div><span class="eyebrow">DÓNDE QUEDARTE</span><h2 id="stays-title">Hospedajes para descubrir Ica</h2></div>
+      <a class="section-link" routerLink="/hotels">Ver todos los hoteles <svg lucideArrowRight [size]="18" aria-hidden="true" /></a>
     </div>
-    <a class="text-link" routerLink="/hotels">Ver todos los hoteles</a>
-    <div role="status" aria-live="polite">
-      @if (loading()) {
-        <p class="text-muted">Cargando alojamientos…</p>
-      } @else if (error()) {
-        <p class="text-muted">No pudimos cargar los alojamientos. Inténtalo de nuevo más tarde.</p>
-      } @else if (stays().length === 0) {
-        <p class="text-muted">Todavía no hay alojamientos disponibles para mostrar.</p>
-      }
-    </div>
-    <div class="stays" [attr.aria-busy]="loading()">
+    <p class="preview-note">Distintas formas de habitar la región. Si un hotel aún no publica fotografías, mostramos una imagen referencial.</p>
+    @if (loading()) {
+      <p class="visually-hidden" role="status">Cargando alojamientos…</p>
+      <div class="stays" aria-hidden="true">
+        @for (slot of [0, 1, 2]; track slot) {
+          <div class="stay-skeleton"><ds-skeleton ratio="4 / 3" /><ds-skeleton shape="text" width="40%" /><ds-skeleton shape="text" width="75%" /></div>
+        }
+      </div>
+    } @else if (error()) {
+      <ds-state kind="error" title="Alojamientos no disponibles" message="No pudimos cargar los alojamientos. Inténtalo de nuevo más tarde." />
+    } @else if (stays().length === 0) {
+      <ds-state kind="empty" title="Muy pronto" message="Todavía no hay alojamientos disponibles para mostrar." />
+    }
+    <div class="stays">
       @for (stay of stays(); track stay.id) {
-        <article class="stay" [class.stay-main]="stay.type === 'principal'">
-          <app-hotel-cover class="stay-photo" [hotelId]="stay.id" [name]="stay.name" [fallback]="{ src: stay.photo, alt: stay.alt }" />
-          <div class="stay-copy"><span class="eyebrow">{{ stay.city }}</span><h3>{{ stay.name }}</h3><p>{{ stay.address }}</p>@if (stay.description) { <p>{{ stay.description | richTextPlain }}</p> }
-            <a class="text-link" [routerLink]="['/hotels', stay.id]">Ver detalles de {{ stay.name }}</a>
+        <article class="stay">
+          <a class="stay-media" [routerLink]="['/hotels', stay.id]" tabindex="-1" aria-hidden="true">
+            <app-hotel-cover class="stay-photo" [hotelId]="stay.id" [name]="stay.name" [fallback]="{ src: stay.photo, alt: stay.alt }" />
+          </a>
+          <div class="stay-copy">
+            <span class="eyebrow">{{ stay.city }}</span>
+            <h3><a [routerLink]="['/hotels', stay.id]">{{ stay.name }}</a></h3>
+            <p class="stay-address"><svg lucideMapPin [size]="16" aria-hidden="true" />{{ stay.address }}</p>
+            @if (stay.description) { <p class="stay-excerpt">{{ stay.description | richTextPlain }}</p> }
+            <a class="text-link" [routerLink]="['/hotels', stay.id]">Ver hotel<span class="visually-hidden"> {{ stay.name }}</span><svg lucideArrowRight [size]="16" aria-hidden="true" /></a>
           </div>
         </article>
       }
     </div>
   </section>
+
   <section id="explorar" class="section section--sand" aria-labelledby="explore-title">
     <div class="container">
-      <div class="section-heading"><div><span class="eyebrow">MÁS ALLÁ DE TU ESTANCIA</span><h2 id="explore-title">Explorar Ica</h2></div><p>Elige un paisaje.<br>Imagina tu próximo recorrido.</p></div>
+      <div class="section-heading"><div><span class="eyebrow">MÁS ALLÁ DE TU ESTANCIA</span><h2 id="explore-title">Explorar Ica</h2></div><p>Elige un paisaje. Imagina tu próximo recorrido.</p></div>
       <div class="destinations">
         @for (destination of destinations; track destination.name) {
           <article class="destination">
             <img class="destination-photo" [src]="destination.photo" [alt]="destination.alt" [attr.width]="destination.width" [attr.height]="destination.height" loading="lazy" decoding="async">
-            <span class="eyebrow">{{ destination.category }}</span><h3>{{ destination.name }}</h3><p>{{ destination.description }}</p>
+            <div class="destination-copy"><span class="eyebrow">{{ destination.category }}</span><h3>{{ destination.name }}</h3><p>{{ destination.description }}</p></div>
           </article>
         }
       </div>

@@ -83,4 +83,16 @@ describe('Booking confirmation', () => {
     TestBed.inject(ReservationService).create({ roomId: 'room', ...query, guestUserId: 'other', totalAmount: 1 } as typeof query & { roomId: string }).subscribe();
     const request = TestBed.inject(HttpTestingController).expectOne(api); expect(request.request.body).toEqual({ roomId: 'room', ...query }); request.flush({});
   });
+
+  it('Frontend 3.0: shows the stay summary, price breakdown and a DS pending badge after creation', () => {
+    const { fixture, page, confirm, submit, http } = setup();
+    expect(page.querySelectorAll('.stay-chips li').length).toBe(3);
+    expect(page.querySelector('.price-breakdown .total-row')!.textContent).toContain('200.00 PEN');
+    confirm(); submit();
+    http.expectOne(api).flush({ id: 'reservation-real', guestUserId: 'test', roomId: 'room', ...query,
+      totalAmount: 240, nightlyPriceSnapshot: 120, currency: 'USD', status: 'PENDING_PAYMENT', expiresAt: '2030-01-01T12:15:00Z' }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(page.querySelector('ds-badge.ds-badge--warning')!.textContent).toContain('Pendiente de pago');
+    expect(page.querySelector('.hold-row')!.textContent).toContain('12:15:00');
+  });
 });

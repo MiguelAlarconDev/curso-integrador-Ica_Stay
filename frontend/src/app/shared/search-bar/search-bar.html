@@ -4,9 +4,11 @@
     <span>Ica, a tu manera</span>
   </div>
   <form aria-label="Buscar alojamiento" aria-describedby="search-note" [formGroup]="form" (ngSubmit)="search()">
-    <div class="field"><label for="search-name">Nombre del hotel</label><input id="search-name" formControlName="name" maxlength="180"></div>
-    <div class="field"><label for="destination">Ciudad</label><input id="destination" formControlName="city" maxlength="120"></div>
-    <button class="btn btn-primary" type="submit" [disabled]="form.invalid">Buscar <span aria-hidden="true">↗</span></button>
+    <div class="field"><label for="search-name">Nombre del hotel</label>
+      <div class="control"><svg lucideHotel [size]="18" aria-hidden="true" /><input id="search-name" formControlName="name" maxlength="180" placeholder="¿Qué hotel buscas?"></div></div>
+    <div class="field"><label for="destination">Ciudad</label>
+      <div class="control"><svg lucideMapPin [size]="18" aria-hidden="true" /><input id="destination" formControlName="city" maxlength="120" placeholder="Ej. Ica"></div></div>
+    <button dsButton type="submit" [disabled]="form.invalid"><svg lucideSearch [size]="18" aria-hidden="true" />Buscar</button>
   </form>
   <p id="search-note">Busca por nombre y ciudad. La consulta de disponibilidad por fechas y huéspedes estará habilitada próximamente.</p>
 </section>

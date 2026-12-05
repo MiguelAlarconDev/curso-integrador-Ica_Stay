@@ -4,32 +4,42 @@
   <form [formGroup]="form" (ngSubmit)="search()" aria-describedby="availability-help" class="availability-form">
     <fieldset [disabled]="bookingBusy() || bookingTerminal()" class="form-grid">
       <legend class="visually-hidden">Fechas y huéspedes</legend>
-      <div class="field"><label for="check-in">Entrada</label><input id="check-in" type="date" formControlName="checkIn"></div>
-      <div class="field"><label for="check-out">Salida</label><input id="check-out" type="date" formControlName="checkOut"></div>
-      <div class="field"><label for="guests">Huéspedes</label><select id="guests" formControlName="guests" aria-describedby="availability-help">
+      <div class="field"><label for="check-in"><svg lucideCalendarDays [size]="16" aria-hidden="true" />Entrada</label><input id="check-in" type="date" formControlName="checkIn"></div>
+      <div class="field"><label for="check-out"><svg lucideCalendarDays [size]="16" aria-hidden="true" />Salida</label><input id="check-out" type="date" formControlName="checkOut"></div>
+      <div class="field"><label for="guests"><svg lucideUsers [size]="16" aria-hidden="true" />Huéspedes</label><select id="guests" formControlName="guests" aria-describedby="availability-help">
         @for (option of guestOptions; track option) { <option [ngValue]="option">{{ option }} {{ option === 1 ? 'huésped' : 'huéspedes' }}</option> }
       </select></div>
-      <div class="field"><button class="btn btn-primary" [disabled]="loading()">{{ loading() ? 'Consultando…' : 'Consultar disponibilidad' }}</button></div>
+      <div class="field field-action"><button dsButton [loading]="loading()"><svg lucideSearch [size]="18" aria-hidden="true" />{{ loading() ? 'Consultando…' : 'Consultar disponibilidad' }}</button></div>
     </fieldset>
   </form>
   <p id="availability-help" class="help-text">Entrada desde hoy (UTC), salida posterior y de 1 a {{ maxGuests }} huéspedes por reserva, sin superar la capacidad de la habitación. Consultar no retiene una habitación.</p>
-  @if (form.invalid && form.touched) { <p role="alert" class="alert alert-error">Revisa las fechas y el número de huéspedes.</p> }
+  @if (form.invalid && form.touched) { <p role="alert" class="form-alert">Revisa las fechas y el número de huéspedes.</p> }
   <div [attr.aria-busy]="loading()">
-    @if (loading()) { <p role="status" class="text-muted">Consultando habitaciones…</p> }
-    @else if (error()) { <div class="alert alert-error"><p role="alert">{{ error() }}</p></div><button class="btn btn-outline retry-rooms" (click)="search()">Reintentar disponibilidad</button> }
+    @if (loading()) {
+      <p role="status" class="text-muted">Consultando habitaciones…</p>
+      <div class="room-grid" aria-hidden="true">@for (slot of [0, 1]; track slot) { <div class="room-card room-skeleton"><ds-skeleton class="room-photos" ratio="4 / 3" /><div class="room-body"><ds-skeleton shape="text" width="50%" /><ds-skeleton shape="text" width="80%" /></div></div> }</div>
+    }
+    @else if (error()) {
+      <ds-state kind="error" title="No pudimos consultar la disponibilidad" [message]="error()">
+        <button dsButton variant="secondary" class="retry-rooms" (click)="search()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Reintentar disponibilidad</button>
+      </ds-state>
+    }
     @else if (rooms(); as rooms) {
       <p role="status" class="result-count">{{ rooms.length }} habitaciones disponibles.</p>
-      @if (!rooms.length) { <p class="empty-state">No hay habitaciones disponibles para esta consulta.</p> }
+      @if (!rooms.length) { <ds-state kind="empty" title="Sin habitaciones para estas fechas" message="No hay habitaciones disponibles para esta consulta. Prueba con otras fechas o menos huéspedes." /> }
       <div class="room-grid">
         @for (room of rooms; track room.id) {
           <article class="room-card" [class.selected]="selected()?.id === room.id">
             <app-photo-carousel class="room-photos" [hotelId]="hotelId()" [roomId]="room.id" [label]="'Habitación ' + room.number" />
             <div class="room-body">
-              <h3>Habitación {{ room.number }}</h3>
+              <div class="room-heading"><h3>Habitación {{ room.number }}</h3>
+                @if (selected()?.id === room.id) { <ds-badge tone="success"><svg lucideCheck [size]="14" aria-hidden="true" />Seleccionada</ds-badge> }</div>
               <app-rich-text class="text-muted room-description" [text]="room.description" empty="Sin descripción disponible." />
-              <p class="room-capacity"><span class="badge">Capacidad: {{ room.capacity }} huéspedes</span></p>
+              <p class="room-capacity"><svg lucideUsers [size]="16" aria-hidden="true" />Capacidad: {{ room.capacity }} huéspedes</p>
+            </div>
+            <div class="room-aside">
               <p class="price">{{ room.pricePerNight | number:'1.2-2' }} {{ room.currency }} <small>por noche</small></p>
-              <button class="btn btn-outline select-room" (click)="select(room)" [disabled]="bookingBusy() || bookingTerminal()"
+              <button dsButton [variant]="selected()?.id === room.id ? 'primary' : 'secondary'" class="select-room" (click)="select(room)" [disabled]="bookingBusy() || bookingTerminal()"
                 [attr.aria-pressed]="selected()?.id === room.id">Seleccionar habitación {{ room.number }}</button>
             </div>
           </article>

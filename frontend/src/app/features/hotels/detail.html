@@ -1,21 +1,22 @@
-<app-site-header /><main id="contenido" tabindex="-1" class="hotel-detail">
+<app-site-header [public]="true" /><main id="contenido" tabindex="-1" class="hotel-detail">
   <div class="container detail-top">
-    <a class="text-link back" routerLink="/hotels" [queryParams]="route.snapshot.queryParams">← Volver al catálogo</a>
+    <a class="text-link back" routerLink="/hotels" [queryParams]="route.snapshot.queryParams"><svg lucideArrowLeft [size]="16" aria-hidden="true" />Volver al catálogo</a>
   </div>
   <section class="container" [attr.aria-busy]="loading()" aria-label="Detalle del hotel">
     @if (loading()) {
       <h1 class="detail-title">Tu próxima estancia</h1><p role="status" class="text-muted">Cargando hotel…</p>
-      <div class="detail-skeleton" aria-hidden="true"></div>
+      <div class="detail-skeleton" aria-hidden="true"><ds-skeleton ratio="21 / 9" /><ds-skeleton shape="text" width="60%" /><ds-skeleton shape="text" width="40%" /></div>
     }
     @else if (error()) {
       <h1 class="detail-title">Información del hotel</h1>
-      <div class="alert alert-error"><p role="alert">{{ error() }}</p></div>
-      <button class="btn btn-outline retry" (click)="retry()">Reintentar</button>
+      <ds-state kind="error" title="No pudimos mostrar este hotel" [message]="error()">
+        <button dsButton variant="secondary" class="retry" (click)="retry()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Reintentar</button>
+      </ds-state>
     }
     @else if (hotel(); as hotel) {
       <header class="detail-header">
         <span class="eyebrow">{{ hotel.city }} · Perú</span><h1 class="detail-title">{{ hotel.name }}</h1>
-        <p class="detail-address"><span aria-hidden="true">⌖</span> {{ hotel.address }}</p>
+        <p class="detail-address"><svg lucideMapPin [size]="18" aria-hidden="true" />{{ hotel.address }}</p>
       </header>
       <app-photo-carousel class="detail-gallery" [hotelId]="hotel.id" [label]="hotel.name"
         [fallback]="{ src: '/images/home/hotel-dunas.webp', alt: 'Imagen referencial: piscina con palmeras y dunas al fondo' }" />
@@ -24,12 +25,18 @@
           <h2>Sobre el alojamiento</h2>
           <app-rich-text class="description" [text]="hotel.description" empty="Sin descripción disponible." />
         </article>
-        <aside class="panel detail-facts" aria-label="Datos del hotel">
-          <dl class="summary-list"><dt>Dirección</dt><dd>{{ hotel.address }}</dd><dt>Ciudad</dt><dd>{{ hotel.city }}</dd></dl>
-          <a class="btn btn-primary" href="#availability-title">Ver disponibilidad</a>
+        <aside class="detail-facts" aria-label="Datos del hotel">
+          <p class="facts-title">Planifica tu estancia</p>
+          <dl class="facts">
+            <div><dt><svg lucideMapPin [size]="18" aria-hidden="true" />Dirección</dt><dd>{{ hotel.address }}</dd></div>
+            <div><dt><svg lucideCompass [size]="18" aria-hidden="true" />Ciudad</dt><dd>{{ hotel.city }}</dd></div>
+            <div><dt><svg lucideUsers [size]="18" aria-hidden="true" />Huéspedes</dt><dd>Hasta 4 por reserva, según la capacidad de cada habitación.</dd></div>
+          </dl>
+          <a dsButton class="facts-cta" href="#availability-title"><svg lucideCalendarDays [size]="18" aria-hidden="true" />Ver disponibilidad</a>
+          <p class="facts-note">Consultar no retiene una habitación. Los precios se muestran por noche.</p>
         </aside>
       </div>
-      <app-availability class="panel" [hotelId]="hotel.id" [hotelName]="hotel.name" />
+      <app-availability class="detail-availability" [hotelId]="hotel.id" [hotelName]="hotel.name" />
     }
   </section>
 </main><app-site-footer />

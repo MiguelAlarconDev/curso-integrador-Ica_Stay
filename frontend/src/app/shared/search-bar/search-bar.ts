@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { LucideHotel, LucideMapPin, LucideSearch } from '@lucide/angular';
+import { DsButton } from '../ui';
 
 @Component({
   selector: 'app-search-bar',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DsButton, LucideHotel, LucideMapPin, LucideSearch],
   templateUrl: './search-bar.html',
   styleUrl: './search-bar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

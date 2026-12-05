@@ -1,0 +1,19 @@
+/* Frontend 3.0 availability: date/guest search bar and photographic room cards. */
+:host { display: block; padding: clamp(var(--ds-space-5), 3vw, var(--ds-space-8)); background: var(--ds-color-surface); border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-sm); font-family: var(--ds-font-sans); color: var(--ds-color-text); }
+.eyebrow { color: var(--ds-color-accent-text); font: var(--ds-weight-semibold) var(--ds-text-xs)/1.4 var(--ds-font-sans); letter-spacing: .14em; text-transform: uppercase; }
+.panel-title { margin: var(--ds-space-1) 0 var(--ds-space-5); color: var(--ds-color-text); font: var(--ds-weight-bold) var(--ds-text-2xl)/1.2 var(--ds-font-display); }
+.availability-form { display: block; padding: 0; }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: var(--ds-space-3); margin: 0; padding: var(--ds-space-4); border: 0;
+  background: var(--ds-color-bg); border-radius: var(--ds-radius-lg); }
+.form-grid label { display: flex; align-items: center; gap: var(--ds-space-1); margin-bottom: var(--ds-space-1); color: var(--ds-color-text-muted); font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-wide); text-transform: uppercase; }
+.form-grid input, .form-grid select { width: 100%; min-height: 48px; border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-md); background: var(--ds-color-surface); font: inherit; }
+.form-grid input:focus-visible, .form-grid select:focus-visible { outline: none; border-color: var(--ds-color-primary); box-shadow: var(--ds-focus-ring); }
+.field-action button { min-height: 48px; }
+.help-text { margin: var(--ds-space-3) 0 0; color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); }
+.form-alert { margin: var(--ds-space-3) 0 0; color: var(--ds-color-danger); font-weight: var(--ds-weight-semibold); }
+.result-count { margin: var(--ds-space-6) 0 var(--ds-space-3); font-weight: var(--ds-weight-semibold); }
+ds-state { margin-top: var(--ds-space-5); }
+@media (max-width: 900px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .field-action { grid-column: 1 / -1; } .field-action button { width: 100%; } }
+@media (max-width: 520px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }

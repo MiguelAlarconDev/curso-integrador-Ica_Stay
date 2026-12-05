@@ -1,63 +1,84 @@
-<app-site-header />
-<main id="contenido" tabindex="-1">
+<app-site-header [public]="true" />
+<main id="contenido" tabindex="-1" class="reservations">
   <section class="page-hero">
     <div class="container">
+      @if (query().id) { <a class="text-link back" routerLink="/my-reservations" [queryParams]="{ page: query().page }"><svg lucideArrowLeft [size]="16" aria-hidden="true" />Volver a mis reservas</a> }
       <span class="eyebrow">TUS ESTANCIAS</span>
       <h1>{{ query().id ? 'Detalle de reserva' : 'Mis reservas' }}</h1>
-      @if (query().id) { <a class="text-link back" routerLink="/my-reservations" [queryParams]="{ page: query().page }">← Volver a mis reservas</a> }
-      @else { <a class="text-link" routerLink="/hotels">Explorar hoteles</a> }
       <p class="lead">Los estados y vencimientos corresponden a la última consulta al servidor. Actualiza para comprobar cambios.</p>
-      @if (!query().id) { <p class="help-text">Si una creación tuvo un error de conexión, revisa las reservas recientes. Una ausencia inmediata no demuestra que la creación haya fallado; no la reenvíes automáticamente.</p> }
+      @if (!query().id) {
+        <p class="help-text">Si una creación tuvo un error de conexión, revisa las reservas recientes. Una ausencia inmediata no demuestra que la creación haya fallado; no la reenvíes automáticamente.</p>
+        <a class="text-link" routerLink="/hotels"><svg lucideCompass [size]="16" aria-hidden="true" />Explorar hoteles</a>
+      }
     </div>
   </section>
   <section class="container page-body" aria-label="Consulta de reservas propias" [attr.aria-busy]="loading()">
-    @if (loading()) { <p role="status" class="text-muted">Cargando reservas…</p> }
-    @else if (error()) { <div class="alert alert-error"><p role="alert">{{ error() }}</p></div><button class="btn btn-outline retry" (click)="refresh()">Reintentar</button> }
+    @if (loading()) {
+      <p role="status" class="visually-hidden">Cargando reservas…</p>
+      <div class="card-list" aria-hidden="true">
+        @for (slot of [0, 1]; track slot) {
+          <div class="reservation-card is-skeleton"><ds-skeleton class="reservation-photo" ratio="4 / 3" />
+            <div class="reservation-main"><ds-skeleton shape="text" width="30%" /><ds-skeleton shape="text" width="60%" /><ds-skeleton shape="text" width="45%" /></div></div>
+        }
+      </div>
+    }
+    @else if (error()) {
+      <ds-state kind="error" title="No pudimos consultar tus reservas" [message]="error()">
+        <button dsButton variant="secondary" class="retry" (click)="refresh()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Reintentar</button>
+      </ds-state>
+    }
     @else {
       <div class="toolbar-row">
         @if (result(); as result) { <p role="status" class="count">{{ result.totalElements }} reservas.</p> } @else { <span></span> }
-        <button class="btn btn-outline btn-sm refresh" (click)="refresh()">Actualizar consulta</button>
+        <button dsButton variant="ghost" size="sm" class="refresh" (click)="refresh()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Actualizar consulta</button>
       </div>
       @if (result(); as result) {
-        @if (!result.content.length) { <p class="empty-state">Todavía no hay reservas en esta página.</p> }
+        @if (!result.content.length) { <ds-state kind="empty" title="Sin reservas" message="Todavía no hay reservas en esta página." /> }
         <ul class="card-list">
-          @for (reservation of result.content; track reservation.id) {
-            <li class="item-card reservation-card">
+          @for (reservation of result.content; track reservation.id; let i = $index) {
+            <li class="reservation-card">
+              <app-hotel-cover class="reservation-photo" [hotelId]="reservation.hotelId" [name]="reservation.hotelName" [fallback]="fallback" />
               <div class="reservation-main">
                 <span class="eyebrow">Habitación {{ reservation.roomNumber }}</span>
                 <h2>{{ reservation.hotelName }}</h2>
-                <p class="dates"><span>Entrada: {{ reservation.checkIn }}</span> · <span>Salida: {{ reservation.checkOut }}</span></p>
+                <p class="dates"><svg lucideCalendarDays [size]="16" aria-hidden="true" /><span>Entrada: {{ reservation.checkIn }}</span> · <span>Salida: {{ reservation.checkOut }}</span></p>
+                <p class="dates"><svg lucideUsers [size]="16" aria-hidden="true" />{{ reservation.guests }} huéspedes</p>
                 <app-reservation-state [reservation]="reservation" />
               </div>
               <div class="reservation-side">
                 <p class="price">{{ reservation.totalAmount | number:'1.2-2' }} {{ reservation.currency }}</p>
-                <a class="btn btn-outline btn-sm detail-link" [routerLink]="['/my-reservations', reservation.id]" [queryParams]="{ page: result.page }" [attr.aria-label]="'Ver reserva ' + reservation.id">Ver detalles</a>
+                <a dsButton variant="secondary" size="sm" class="detail-link" [routerLink]="['/my-reservations', reservation.id]" [queryParams]="{ page: result.page }" [attr.aria-label]="'Ver reserva ' + reservation.id">Ver detalles<svg lucideArrowRight [size]="16" aria-hidden="true" /></a>
               </div>
             </li>
           }
         </ul>
         <nav class="pager" aria-label="Paginación de mis reservas">
-          <button class="btn btn-outline previous" [disabled]="result.page === 0" (click)="page(result.page - 1)">Anterior</button>
+          <button dsButton variant="secondary" size="sm" class="previous" [disabled]="result.page === 0" (click)="page(result.page - 1)"><svg lucideChevronLeft [size]="16" aria-hidden="true" />Anterior</button>
           <span>{{ result.totalPages ? 'Página ' + (result.page + 1) + ' de ' + result.totalPages : 'Sin resultados' }}</span>
-          <button class="btn btn-outline next" [disabled]="result.page + 1 >= result.totalPages" (click)="page(result.page + 1)">Siguiente</button>
+          <button dsButton variant="secondary" size="sm" class="next" [disabled]="result.page + 1 >= result.totalPages" (click)="page(result.page + 1)">Siguiente<svg lucideChevronRight [size]="16" aria-hidden="true" /></button>
         </nav>
       }
       @if (detail(); as reservation) {
-        <article class="panel">
-          <span class="eyebrow">Reserva</span>
-          <h2 class="panel-title">{{ reservation.hotelName }}</h2><app-reservation-state [reservation]="reservation" />
-          <dl class="detail-grid">
-            <div><dt>Identificador</dt><dd>{{ reservation.id }}</dd></div>
-            <div><dt>Habitación</dt><dd>{{ reservation.roomNumber }}</dd></div>
-            <div><dt>Entrada</dt><dd>{{ reservation.checkIn }}</dd></div><div><dt>Salida</dt><dd>{{ reservation.checkOut }}</dd></div>
-            <div><dt>Huéspedes</dt><dd>{{ reservation.guests }}</dd></div>
-            <div><dt>Precio por noche al reservar</dt><dd>{{ reservation.nightlyPriceSnapshot | number:'1.2-2' }} {{ reservation.currency }}</dd></div>
-            <div><dt>Total histórico</dt><dd class="price">{{ reservation.totalAmount | number:'1.2-2' }} {{ reservation.currency }}</dd></div>
-            <div><dt>Creada (UTC)</dt><dd>{{ reservation.createdAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</dd></div>
-            <div><dt>Vencimiento de retención (UTC)</dt><dd>{{ reservation.expiresAt ? (reservation.expiresAt | date:'yyyy-MM-dd HH:mm:ss':'UTC') : 'Sin vencimiento informado' }}</dd></div>
-          </dl>
-          <app-reservation-payment [reservation]="reservation" (updated)="detail.set($event)" />
-        </article>
+        <div class="detail-layout">
+          <article class="detail-card">
+            <app-hotel-cover class="detail-photo" [hotelId]="reservation.hotelId" [name]="reservation.hotelName" [fallback]="fallback" />
+            <div class="detail-body">
+              <span class="eyebrow">Reserva</span>
+              <h2 class="panel-title">{{ reservation.hotelName }}</h2><app-reservation-state [reservation]="reservation" />
+              <dl class="detail-grid">
+                <div><dt>Identificador</dt><dd class="mono">{{ reservation.id }}</dd></div>
+                <div><dt>Habitación</dt><dd>{{ reservation.roomNumber }}</dd></div>
+                <div><dt>Entrada</dt><dd>{{ reservation.checkIn }}</dd></div><div><dt>Salida</dt><dd>{{ reservation.checkOut }}</dd></div>
+                <div><dt>Huéspedes</dt><dd>{{ reservation.guests }}</dd></div>
+                <div><dt>Precio por noche al reservar</dt><dd>{{ reservation.nightlyPriceSnapshot | number:'1.2-2' }} {{ reservation.currency }}</dd></div>
+                <div><dt>Total histórico</dt><dd class="price">{{ reservation.totalAmount | number:'1.2-2' }} {{ reservation.currency }}</dd></div>
+                <div><dt>Creada (UTC)</dt><dd>{{ reservation.createdAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</dd></div>
+                <div><dt>Vencimiento de retención (UTC)</dt><dd>{{ reservation.expiresAt ? (reservation.expiresAt | date:'yyyy-MM-dd HH:mm:ss':'UTC') : 'Sin vencimiento informado' }}</dd></div>
+              </dl>
+            </div>
+          </article>
+          <app-reservation-payment class="detail-payment" [reservation]="reservation" (updated)="detail.set($event)" />
+        </div>
       }
     }
   </section>

@@ -1,0 +1,10 @@
+/* Frontend 3.0 booking: notices, hold row and follow-up actions. */
+.mono { font-family: ui-monospace, monospace; font-size: var(--ds-text-xs) !important; }
+.hold-row { padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-color-warning-bg); }
+.hold-row dt { color: var(--ds-color-warning); }
+.notice { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: center; margin: var(--ds-space-4) 0 0; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid; border-radius: var(--ds-radius-md); font-size: var(--ds-text-sm); }
+.notice-pending { margin-top: 0; background: var(--ds-color-warning-bg); border-color: var(--ds-color-warning-border); }
+.notice-error { flex-wrap: nowrap; align-items: flex-start; background: var(--ds-color-danger-bg); border-color: var(--ds-color-danger-border); color: var(--ds-color-danger); }
+.notice-error svg { flex: none; }
+.booking-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ds-space-3); margin-top: var(--ds-space-4); }
+.booking-actions:empty { display: none; }

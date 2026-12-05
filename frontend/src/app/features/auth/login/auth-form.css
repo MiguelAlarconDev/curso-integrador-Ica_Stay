@@ -1,0 +1,33 @@
+/* Frontend 3.0 auth form card: fields with icons, messages, submit and links. */
+.login-form { min-width: 0; padding: clamp(var(--ds-space-6), 5vw, var(--ds-space-12)); }
+h2 { margin: var(--ds-space-2) 0 var(--ds-space-1); color: var(--ds-color-text); font: var(--ds-weight-bold) var(--ds-text-3xl)/1.15 var(--ds-font-display); letter-spacing: -.02em; }
+.form-lead { margin: 0; color: var(--ds-color-text-muted); }
+form { display: grid; gap: var(--ds-space-4); margin-top: var(--ds-space-6); }
+.field { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-4); }
+label { color: var(--ds-color-text); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }
+.control { position: relative; color: var(--ds-color-text-muted); }
+.control > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.control input { width: 100%; min-height: 50px; padding: 0 var(--ds-space-4) 0 44px; border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface); color: var(--ds-color-text); font: inherit; transition: border-color var(--ds-duration-fast) var(--ds-ease), box-shadow var(--ds-duration-fast) var(--ds-ease); }
+.control input:hover { border-color: var(--ds-color-primary); }
+.control input:focus-visible { outline: none; border-color: var(--ds-color-primary); box-shadow: var(--ds-focus-ring); }
+.control input[aria-invalid="true"] { border-color: var(--ds-color-danger); }
+.control:focus-within > svg { color: var(--ds-color-primary); }
+.field-hint { color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); }
+.field-error { color: var(--ds-color-danger); font-size: var(--ds-text-sm); }
+.form-message, .registration-success { display: flex; gap: var(--ds-space-2); align-items: flex-start; margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid; border-radius: var(--ds-radius-md); font-size: var(--ds-text-sm); }
+.form-message { background: var(--ds-color-danger-bg); border-color: var(--ds-color-danger-border); color: var(--ds-color-danger); }
+.registration-success { margin-top: var(--ds-space-5); background: var(--ds-color-success-bg); border-color: var(--ds-color-success-border); color: var(--ds-color-success); }
+.registration-success svg { flex: none; margin-top: 1px; }
+.field-error:empty, .form-message:empty, .sending-status:empty { display: none; }
+.submit { width: 100%; min-height: 52px; margin-top: var(--ds-space-1); font-size: var(--ds-text-md); }
+.sending-status { color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); text-align: center; }
+.auth-links { display: grid; gap: var(--ds-space-3); margin-top: var(--ds-space-6); padding-top: var(--ds-space-5); border-top: 1px solid var(--ds-color-border); font-size: var(--ds-text-sm); }
+.auth-links p { margin: 0; color: var(--ds-color-text-muted); }
+.auth-links a { color: var(--ds-color-primary); font-weight: var(--ds-weight-semibold); text-underline-offset: 4px; }
+.auth-links .back-link { display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 32px; text-decoration: none; }
+.auth-links a:hover { text-decoration: underline; }
+a:focus-visible { outline: none; box-shadow: var(--ds-focus-ring); border-radius: var(--ds-radius-sm); }
+@media (max-width: 520px) { .field-pair { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .control input { transition: none; } }

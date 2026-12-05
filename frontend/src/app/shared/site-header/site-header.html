@@ -1,30 +1,31 @@
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 <header class="container header" (keydown.escape)="closeMenu()">
-  <a class="wordmark" routerLink="/" aria-label="Ica Stay, inicio">{{ home() ? 'IcaStay' : 'ICA STAY' }}<span>ALOJARSE. EXPLORAR. VOLVER.</span></a>
-  @if (home()) {
-    <button #menuButton class="menu-toggle" type="button" aria-controls="home-navigation"
+  <a class="wordmark" routerLink="/" aria-label="Ica Stay, inicio">{{ publicMode() ? 'IcaStay' : 'ICA STAY' }}<span>ALOJARSE. EXPLORAR. VOLVER.</span></a>
+  @if (publicMode()) {
+    <button #menuButton class="menu-toggle" type="button" aria-controls="site-navigation"
       [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
-      <span aria-hidden="true">{{ menuOpen() ? '−' : '+' }}</span> {{ menuOpen() ? 'Cerrar menú' : 'Menú' }}
+      @if (menuOpen()) { <svg lucideX [size]="20" aria-hidden="true" /> } @else { <svg lucideMenu [size]="20" aria-hidden="true" /> }
+      {{ menuOpen() ? 'Cerrar menú' : 'Menú' }}
     </button>
   }
-  <div class="navigation" [attr.id]="home() ? 'home-navigation' : null" (click)="onNavigationClick($event)">
+  <div class="navigation" [attr.id]="publicMode() ? 'site-navigation' : null" (click)="onNavigationClick($event)">
   <nav aria-label="Navegación principal">
-    <a routerLink="/" fragment="alojamientos">Alojamientos</a>
-    <a routerLink="/" fragment="explorar">Explorar Ica</a>
-    @if (auth.role() === 'USER') { <a routerLink="/my-reservations">Mis reservas</a> }
+    <a routerLink="/" fragment="alojamientos">@if (publicMode()) {<svg lucideHotel [size]="18" aria-hidden="true" />}Alojamientos</a>
+    <a routerLink="/" fragment="explorar">@if (publicMode()) {<svg lucideCompass [size]="18" aria-hidden="true" />}Explorar Ica</a>
+    @if (auth.role() === 'USER') { <a routerLink="/my-reservations">@if (publicMode()) {<svg lucideCalendarDays [size]="18" aria-hidden="true" />}Mis reservas</a> }
   </nav>
   <div class="session">
     @if (auth.session(); as session) {
-      <span class="session-email">{{ session.email }}</span>
+      <span class="session-email">@if (publicMode()) {<svg lucideUserRound [size]="16" aria-hidden="true" />}{{ session.email }}</span>
       @if (session.role === 'HOTEL_ADMIN') {
         <a routerLink="/admin/hotel">Mi panel</a>
       }
       @if (session.role === 'SUPER_ADMIN') {
         <a routerLink="/superadmin/dashboard">Mi panel</a>
       }
-      <button type="button" (click)="auth.logout()">Cerrar sesión</button>
+      <button type="button" (click)="auth.logout()">@if (publicMode()) {<svg lucideLogOut [size]="16" aria-hidden="true" />}Cerrar sesión</button>
     } @else {
-      <a routerLink="/login">Iniciar sesión</a>
+      <a routerLink="/login">@if (publicMode()) {<svg lucideLogIn [size]="16" aria-hidden="true" />}Iniciar sesión</a>
     }
   </div>
   </div>

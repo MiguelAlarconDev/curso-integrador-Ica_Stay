@@ -1,0 +1,32 @@
+/* Frontend 3.0 booking: reservation summary card with price breakdown and pending-payment result. */
+:host { display: block; margin-top: var(--ds-space-6); font-family: var(--ds-font-sans); color: var(--ds-color-text); overflow-wrap: anywhere; animation: booking-in var(--ds-duration-base) var(--ds-ease); }
+.booking { max-width: 640px; margin-inline: auto; padding: clamp(var(--ds-space-5), 3vw, var(--ds-space-8)); background: var(--ds-color-surface);
+  border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-md); }
+.booking.is-created { border-color: var(--ds-color-success-border); }
+.booking-head { display: flex; align-items: center; gap: var(--ds-space-3); margin-bottom: var(--ds-space-5); }
+.booking-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--ds-color-primary-soft); color: var(--ds-color-primary); }
+.is-created .booking-icon { background: var(--ds-color-success-bg); color: var(--ds-color-success); }
+.eyebrow { color: var(--ds-color-accent-text); font: var(--ds-weight-semibold) var(--ds-text-xs)/1.4 var(--ds-font-sans); letter-spacing: .14em; text-transform: uppercase; }
+.panel-title { margin: 0; font: var(--ds-weight-bold) var(--ds-text-xl)/1.2 var(--ds-font-display); }
+.stay-summary { padding: var(--ds-space-4); background: var(--ds-color-bg); border-radius: var(--ds-radius-md); }
+.stay-room { display: flex; gap: var(--ds-space-2); align-items: flex-start; margin: 0; }
+.stay-room svg { flex: none; margin-top: 2px; color: var(--ds-color-primary); }
+.stay-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin: var(--ds-space-3) 0 0; padding: 0; list-style: none; }
+.stay-chips li { display: inline-flex; align-items: center; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-3); border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-radius-pill); background: var(--ds-color-surface); font-size: var(--ds-text-sm); }
+.summary-list { display: grid; gap: var(--ds-space-2); margin: var(--ds-space-5) 0 0; }
+.summary-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-4); }
+.summary-list dt { display: inline-flex; align-items: center; gap: var(--ds-space-1); color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); }
+.summary-list dd { margin: 0; text-align: right; font-size: var(--ds-text-sm); }
+.total-row { margin-top: var(--ds-space-2); padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-color-border); }
+.total-row dt { color: var(--ds-color-text); font-weight: var(--ds-weight-semibold); }
+.price { font: var(--ds-weight-bold) var(--ds-text-xl)/1.1 var(--ds-font-display) !important; }
+.help-text { margin: var(--ds-space-3) 0 0; color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); line-height: var(--ds-leading-normal); }
+.booking-form { display: grid; gap: var(--ds-space-4); margin-top: var(--ds-space-5); }
+.check { display: flex; gap: var(--ds-space-3); align-items: flex-start; font-size: var(--ds-text-sm); line-height: var(--ds-leading-normal); cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ds-color-primary); flex: none; }
+.wide { width: 100%; min-height: 52px; margin-top: var(--ds-space-5); }
+.booking-form .wide { margin-top: 0; }
+@keyframes booking-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 520px) { .booking-actions > * { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { :host { animation: none; } }

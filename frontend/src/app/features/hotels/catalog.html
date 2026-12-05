@@ -1,13 +1,16 @@
-<app-site-header />
+<app-site-header [public]="true" />
 <main id="contenido" tabindex="-1" class="catalog">
   <section class="catalog-hero" aria-labelledby="catalog-title">
     <div class="container">
-      <span class="eyebrow">DESCUBRE ICA</span><h1 id="catalog-title">Encuentra tu hotel</h1>
+      <span class="eyebrow"><svg lucideCompass [size]="16" aria-hidden="true" />DESCUBRE ICA</span><h1 id="catalog-title">Encuentra tu hotel</h1>
       <p class="lead">Explora establecimientos por nombre y ciudad. Esta búsqueda no comprueba disponibilidad.</p>
       <form class="filters" [formGroup]="form" (ngSubmit)="apply()" aria-label="Buscar hoteles">
-        <div class="field"><label for="hotel-name">Nombre del hotel</label><input id="hotel-name" formControlName="name" maxlength="180" placeholder="Ej. Oasis" aria-describedby="filter-help"></div>
-        <div class="field"><label for="hotel-city">Ciudad</label><input id="hotel-city" formControlName="city" maxlength="120" placeholder="Ej. Ica" aria-describedby="filter-help"></div>
-        <div class="filter-actions"><button class="btn btn-primary" [disabled]="form.invalid">Aplicar filtros</button><button type="button" class="btn btn-outline" (click)="clear()">Limpiar filtros</button></div>
+        <div class="field"><label for="hotel-name">Nombre del hotel</label>
+          <div class="control"><svg lucideHotel [size]="18" aria-hidden="true" /><input id="hotel-name" formControlName="name" maxlength="180" placeholder="Ej. Oasis" aria-describedby="filter-help"></div></div>
+        <div class="field"><label for="hotel-city">Ciudad</label>
+          <div class="control"><svg lucideMapPin [size]="18" aria-hidden="true" /><input id="hotel-city" formControlName="city" maxlength="120" placeholder="Ej. Ica" aria-describedby="filter-help"></div></div>
+        <div class="filter-actions"><button dsButton [disabled]="form.invalid"><svg lucideSearch [size]="18" aria-hidden="true" />Aplicar filtros</button>
+          <button dsButton variant="ghost" type="button" (click)="clear()">Limpiar filtros</button></div>
       </form>
       <p id="filter-help" class="help">Nombre parcial (máximo 180 caracteres) y ciudad exacta (máximo 120), sin distinguir mayúsculas.</p>
     </div>
@@ -15,21 +18,27 @@
   <section class="container results" aria-label="Resultados" [attr.aria-busy]="loading()">
     @if (loading()) {
       <p role="status" class="summary">Cargando hoteles…</p>
-      <div class="grid" aria-hidden="true">@for (slot of skeletons; track slot) { <div class="card skeleton"></div> }</div>
+      <div class="grid" aria-hidden="true">
+        @for (slot of skeletons; track slot) {
+          <div class="card card-skeleton"><ds-skeleton class="cover" ratio="4 / 3" /><div class="card-body"><ds-skeleton shape="text" width="35%" /><ds-skeleton shape="text" width="70%" /><ds-skeleton shape="text" width="90%" /></div></div>
+        }
+      </div>
     } @else if (error()) {
-      <div class="notice"><p role="alert">{{ error() }}</p><button class="btn btn-outline retry" (click)="retry()">Reintentar</button></div>
+      <ds-state kind="error" title="No pudimos mostrar los hoteles" [message]="error()">
+        <button dsButton variant="secondary" class="retry" (click)="retry()"><svg lucideRefreshCw [size]="16" aria-hidden="true" />Reintentar</button>
+      </ds-state>
     } @else if (result(); as result) {
       <div class="toolbar">
         <p role="status" class="summary">{{ result.totalElements }} hoteles encontrados.</p>
         @if (query().name || query().city) {
           <ul class="chips" aria-label="Filtros aplicados">
-            @if (query().name) { <li>Nombre: {{ query().name }}</li> }
-            @if (query().city) { <li>Ciudad: {{ query().city }}</li> }
+            @if (query().name) { <li><svg lucideHotel [size]="14" aria-hidden="true" />Nombre: {{ query().name }}</li> }
+            @if (query().city) { <li><svg lucideMapPin [size]="14" aria-hidden="true" />Ciudad: {{ query().city }}</li> }
           </ul>
         }
       </div>
       @if (!result.content.length) {
-        <div class="notice"><p>No hay hoteles para esta búsqueda.</p><p class="help">Prueba con otro nombre o revisa la ciudad.</p></div>
+        <ds-state kind="empty" title="No hay hoteles para esta búsqueda." message="Prueba con otro nombre o revisa la ciudad." />
       }
       <div class="grid">
         @for (hotel of result.content; track hotel.id; let i = $index) {
@@ -40,17 +49,20 @@
             <div class="card-body">
               <span class="eyebrow">{{ hotel.city }}</span>
               <h2><a [routerLink]="['/hotels', hotel.id]" [queryParams]="query()">{{ hotel.name }}</a></h2>
-              <p class="address">{{ hotel.address }}</p>
+              <p class="address"><svg lucideMapPin [size]="16" aria-hidden="true" />{{ hotel.address }}</p>
               <p class="description">{{ (hotel.description | richTextPlain) || 'Sin descripción disponible.' }}</p>
-              <a class="text-link" [routerLink]="['/hotels', hotel.id]" [queryParams]="query()" [attr.aria-label]="'Ver detalles de ' + hotel.name">Ver detalles</a>
+            </div>
+            <div class="card-cta">
+              <a dsButton class="view-hotel" [routerLink]="['/hotels', hotel.id]" [queryParams]="query()" [attr.aria-label]="'Ver detalles de ' + hotel.name">Ver hotel<svg lucideArrowRight [size]="16" aria-hidden="true" /></a>
             </div>
           </article>
         }
       </div>
       @if (result.totalPages > 0) {
-        <nav class="pagination" aria-label="Paginación de hoteles"><button class="btn btn-outline previous" [disabled]="result.page === 0" (click)="page(result.page - 1)">Anterior</button>
+        <nav class="pagination" aria-label="Paginación de hoteles">
+          <button dsButton variant="secondary" size="sm" class="previous" [disabled]="result.page === 0" (click)="page(result.page - 1)"><svg lucideChevronLeft [size]="16" aria-hidden="true" />Anterior</button>
           <span aria-current="page">Página {{ result.page + 1 }} de {{ result.totalPages }}</span>
-          <button class="btn btn-outline next" [disabled]="result.page + 1 >= result.totalPages" (click)="page(result.page + 1)">Siguiente</button></nav>
+          <button dsButton variant="secondary" size="sm" class="next" [disabled]="result.page + 1 >= result.totalPages" (click)="page(result.page + 1)">Siguiente<svg lucideChevronRight [size]="16" aria-hidden="true" /></button></nav>
       }
     }
   </section>

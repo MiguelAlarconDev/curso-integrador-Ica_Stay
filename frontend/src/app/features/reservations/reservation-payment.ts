@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
+import { DecimalPipe } from '@angular/common';
+import { LucideCircleCheck, LucideCircleExclamationPoint, LucideCircleX, LucideCreditCard, LucideRefreshCw, LucideShieldCheck, LucideTimer } from '@lucide/angular';
+import { DsBadge, DsButton } from '../../shared/ui';
 import { PaymentResult } from '../../core/models/payment';
 import { UserReservationView } from '../../core/models/reservation';
 import { PaymentService } from '../../core/services/payment.service';
@@ -10,8 +13,9 @@ import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-reservation-payment',
+  imports: [DecimalPipe, DsButton, DsBadge, LucideCreditCard, LucideTimer, LucideShieldCheck, LucideCircleCheck, LucideCircleX, LucideCircleExclamationPoint, LucideRefreshCw],
   templateUrl: './reservation-payment.html',
-  styleUrl: './reservation-payment.css',
+  styleUrls: ['./reservation-payment.css', './reservation-payment-states.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReservationPayment {
@@ -31,6 +35,21 @@ export class ReservationPayment {
   protected readonly unavailable = signal(false);
   protected readonly operation = computed(() => this.payments.operation(this.reservation().id));
   protected readonly expired = computed(() => this.hasExpired(this.tick()));
+  /** Display-only countdown derived from the same server times and existing 1 s tick used by `expired`. */
+  private readonly remainingMs = computed(() => {
+    const reservation = this.reservation();
+    const expiry = Date.parse(reservation.expiresAt ?? '');
+    const evaluated = Date.parse(reservation.evaluatedAt);
+    if (reservation.status !== 'PENDING_PAYMENT' || this.expired() || !Number.isFinite(expiry) || !Number.isFinite(evaluated)) return null;
+    return Math.max(0, expiry - evaluated - Math.max(0, this.tick() - this.receivedAt));
+  });
+  protected readonly countdown = computed(() => {
+    const ms = this.remainingMs();
+    if (ms === null) return '';
+    const seconds = Math.ceil(ms / 1000);
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  });
+  protected readonly lowTime = computed(() => (this.remainingMs() ?? Infinity) <= 180_000);
   protected readonly canPay = computed(() => this.authorized() && this.reservation().status === 'PENDING_PAYMENT'
     && !this.expired() && !this.busy() && !this.operation() && !this.unavailable());
 

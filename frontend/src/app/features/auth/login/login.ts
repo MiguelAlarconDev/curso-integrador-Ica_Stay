@@ -1,3 +1,5 @@
+import { LucideArrowLeft, LucideArrowRight, LucideCircleCheck, LucideLockKeyhole, LucideMail, LucideMapPin } from '@lucide/angular';
+import { DsButton } from '../../../shared/ui';
 import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,8 +12,8 @@ import { SiteHeader } from '../../../shared/site-header/site-header';
 import { bookingReturn } from '../../../core/auth/booking-return';
 
 @Component({
-  selector: 'app-login', imports: [ReactiveFormsModule, RouterLink, SiteHeader, PasswordToggle],
-  templateUrl: './login.html', styleUrl: './login.css', changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-login', imports: [ReactiveFormsModule, RouterLink, SiteHeader, PasswordToggle, DsButton, LucideMail, LucideLockKeyhole, LucideMapPin, LucideCircleCheck, LucideArrowRight, LucideArrowLeft],
+  templateUrl: './login.html', styleUrls: ['./login.css', './auth-form.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Login {
   private readonly returnUrl = bookingReturn(inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl'));

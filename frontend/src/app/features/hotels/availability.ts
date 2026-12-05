@@ -1,3 +1,5 @@
+import { LucideCalendarDays, LucideCheck, LucideRefreshCw, LucideSearch, LucideUsers } from '@lucide/angular';
+import { DsBadge, DsButton, DsSkeleton, DsState } from '../../shared/ui';
 import { RichText } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -18,8 +20,9 @@ const validQuery: ValidatorFn = control => {
     && Number.isInteger(guests) && guests > 0 && guests <= MAX_GUESTS ? null : { availability: true };
 };
 @Component({
-  selector: 'app-availability', imports: [RichText, ReactiveFormsModule, DecimalPipe, Booking, PhotoCarousel],
-  templateUrl: './availability.html', styleUrl: './hotels.css', changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-availability', imports: [RichText, ReactiveFormsModule, DecimalPipe, Booking, PhotoCarousel, DsButton, DsBadge, DsSkeleton, DsState,
+    LucideCalendarDays, LucideCheck, LucideRefreshCw, LucideSearch, LucideUsers],
+  templateUrl: './availability.html', styleUrls: ['./hotels.css', './availability.css', './availability-rooms.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Availability implements OnInit {
   readonly hotelId = input.required<string>();

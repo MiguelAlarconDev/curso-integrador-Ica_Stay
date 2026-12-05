@@ -77,7 +77,8 @@ describe('App', () => {
     harness.detectChanges(); flushPhotos(); harness.detectChanges();
     const page = harness.routeNativeElement!;
     expect(page.querySelectorAll('.stay').length).toBe(3);
-    expect(page.querySelectorAll('.stay-main').length).toBe(1);
+    expect(page.querySelectorAll('.stay-main').length).toBe(0);
+    expect(Array.from(page.querySelectorAll('.stay .text-link')).every(link => link.textContent!.includes('Ver hotel'))).toBe(true);
     expect(page.textContent).toContain('Hotel de prueba 0');
     expect(page.textContent).toContain('Calle 0');
     expect(page.textContent).not.toContain('Hotel de prueba 3');
@@ -118,5 +119,20 @@ describe('App', () => {
     expect(page.textContent).not.toContain('Cargando alojamientos');
     expect(page.querySelector('#explorar')).not.toBeNull();
     expect(page.querySelector('footer')).not.toBeNull();
+  });
+
+  it('Frontend 3.0: optimises the hero, shows skeletons and reports failures with DS states', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    const page = harness.routeNativeElement!;
+    const hero = page.querySelector<HTMLImageElement>('.hero img')!;
+    expect(hero.getAttribute('srcset')).toContain('/images/home/hero-ica-960.webp 960w');
+    expect(hero.getAttribute('fetchpriority')).toBe('high'); expect(hero.getAttribute('width')).toBe('1891');
+    expect(page.querySelectorAll('.stay-skeleton').length).toBe(3);
+    expect(page.querySelector('[role="status"]')!.textContent).toContain('Cargando alojamientos');
+    expect([...page.querySelectorAll('.destination img')].every(img => img.getAttribute('loading') === 'lazy')).toBe(true);
+    requestHotels().error(new ProgressEvent('error')); harness.detectChanges();
+    expect(page.querySelector('.stay-skeleton')).toBeNull();
+    expect(page.querySelector('ds-state.ds-state--error')!.getAttribute('role')).toBe('alert');
+    expect(page.querySelector('.highlights')!.textContent).toContain('15 minutos');
   });
 });

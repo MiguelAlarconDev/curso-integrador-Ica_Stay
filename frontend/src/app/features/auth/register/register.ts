@@ -1,3 +1,5 @@
+import { LucideLockKeyhole, LucideMail, LucideMapPin, LucideUserPlus, LucideUserRound } from '@lucide/angular';
+import { DsButton } from '../../../shared/ui';
 import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -14,10 +16,10 @@ function matchingPasswords(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink, SiteHeader, PasswordToggle],
+  imports: [ReactiveFormsModule, RouterLink, SiteHeader, PasswordToggle, DsButton, LucideMail, LucideLockKeyhole, LucideMapPin, LucideUserRound, LucideUserPlus],
   templateUrl: './register.html',
   // Registration and login share the approved editorial auth layout.
-  styleUrl: '../login/login.css',
+  styleUrls: ['../login/login.css', '../login/auth-form.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Register {

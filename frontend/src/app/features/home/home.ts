@@ -8,12 +8,15 @@ import { SiteHeader } from '../../shared/site-header/site-header';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SearchBar } from '../../shared/search-bar/search-bar';
 import { HotelCover } from '../../shared/hotel-cover/hotel-cover';
+import { LucideArrowRight, LucideCalendarDays, LucideCamera, LucideMapPin, LucideShieldCheck } from '@lucide/angular';
+import { DsButton, DsSkeleton, DsState } from '../../shared/ui';
 
 @Component({
   selector: 'app-home',
-  imports: [RichTextPlainPipe, SiteHeader, SiteFooter, SearchBar, RouterLink, HotelCover],
+  imports: [RichTextPlainPipe, SiteHeader, SiteFooter, SearchBar, RouterLink, HotelCover, DsButton, DsSkeleton, DsState,
+    LucideArrowRight, LucideCalendarDays, LucideCamera, LucideMapPin, LucideShieldCheck],
   templateUrl: './home.html',
-  styleUrl: './home.css',
+  styleUrls: ['./home.css', './home-sections.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home implements OnInit {

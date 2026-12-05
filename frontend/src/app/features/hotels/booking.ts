@@ -7,7 +7,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { AvailabilityQuery, RoomView } from '../../core/models/room';
-import { ReservationView } from '../../core/models/reservation';
+import { ReservationView, maxGuestsFor } from '../../core/models/reservation';
 import { bookingReturn } from '../../core/auth/booking-return';
 
 @Component({ selector: 'app-booking', imports: [ReactiveFormsModule, DecimalPipe, DatePipe, RouterLink],
@@ -40,6 +40,11 @@ export class Booking {
   protected submit(): void {
     if (this.sending() || this.result() || this.uncertain() || this.conflict() || !this.confirmed.value) return;
     if (!this.auth.token()) { this.login(); return; }
+    const guests = this.query().guests;
+    if (!Number.isInteger(guests) || guests < 1 || guests > maxGuestsFor(this.room().capacity)) {
+      this.error.set(`Esta habitación admite hasta ${maxGuestsFor(this.room().capacity)} huéspedes por reserva. Consulta disponibilidad nuevamente.`);
+      return;
+    }
     if (!this.auth.hasRole('USER')) { this.error.set('Solo los huéspedes con rol USER pueden reservar.'); return; }
     this.sending.set(true); this.busy.emit(true); this.error.set('');
     this.service.create({ roomId: this.room().id, ...this.query() })

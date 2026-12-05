@@ -9,6 +9,12 @@ export class SuperadminUserService {
   changeStatus(id: string, status: 'ACTIVE' | 'INACTIVE') {
     return this.http.patch<SuperadminUserDetail>(`${this.url}/${encodeURIComponent(id)}/status`, { status });
   }
+  /** FIX-06: edits name and email; a blank password keeps the current one and is not sent. */
+  updateProfile(id: string, profile: { name: string; email: string; password?: string }) {
+    const body: { name: string; email: string; password?: string } = { name: profile.name, email: profile.email };
+    if (profile.password) body.password = profile.password;
+    return this.http.patch<SuperadminUserDetail>(`${this.url}/${encodeURIComponent(id)}`, body);
+  }
   get(id: string) { return this.http.get<SuperadminUserDetail>(`${this.url}/${encodeURIComponent(id)}`); }
   list(query: { page: number; q: string; role: string; status: string }) {
     const params: Record<string, string | number> = { page: query.page };

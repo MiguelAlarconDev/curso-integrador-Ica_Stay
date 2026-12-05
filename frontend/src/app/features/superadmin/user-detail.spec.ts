@@ -116,4 +116,73 @@ describe('Administrative user detail', () => {
     expect(h.routeNativeElement!.querySelector<HTMLButtonElement>('.status-action')!.disabled).toBe(false);
   });
 
+  describe('FIX-06 profile editing', () => {
+    const http = () => TestBed.inject(HttpTestingController);
+    const profileRequest = () => http().expectOne(r => r.method === 'PATCH' && r.url.endsWith('/api/v1/superadmin/users/' + data.id));
+    const fill = (h: RouterTestingHarness, selector: string, value: string) => {
+      const input = h.routeNativeElement!.querySelector<HTMLInputElement>(selector)!;
+      input.value = value; input.dispatchEvent(new Event('input')); h.detectChanges();
+    };
+    const submit = (h: RouterTestingHarness) => {
+      h.routeNativeElement!.querySelector('.profile-form')!.dispatchEvent(new Event('submit')); h.detectChanges();
+    };
+    async function editor() {
+      const h = await open(); request().flush(data); h.detectChanges();
+      click(h, '.edit-profile'); return h;
+    }
+
+    it('prefills name and email, hides the password and omits it when blank', async () => {
+      const h = await editor();
+      const page = h.routeNativeElement!;
+      expect(page.querySelector<HTMLInputElement>('#profile-name')!.value).toBe(data.name);
+      expect(page.querySelector<HTMLInputElement>('#profile-email')!.value).toBe(data.email);
+      const password = page.querySelector<HTMLInputElement>('#profile-password')!;
+      expect(password.type).toBe('password'); expect(password.value).toBe('');
+      expect(page.querySelector('.status-action')!.hasAttribute('disabled')).toBe(true);
+      fill(h, '#profile-name', '  Nuevo Nombre  '); submit(h);
+      const pending = profileRequest();
+      expect(pending.request.body).toEqual({ name: 'Nuevo Nombre', email: data.email });
+      expect(pending.request.headers.get('Authorization')).toBe(`Bearer ${TestBed.inject(AuthService).token()}`);
+      pending.flush({ ...data, name: 'Nuevo Nombre' }); h.detectChanges();
+      expect(page.querySelector('.profile-form')).toBeNull();
+      expect(page.textContent).toContain('Nuevo Nombre');
+      expect(page.querySelector('[role="status"]')!.textContent).toContain('Perfil del usuario actualizado');
+    });
+
+    it('sends an optional new password but never role or status', async () => {
+      const h = await editor();
+      fill(h, '#profile-password', 'NuevaClave123'); submit(h);
+      const pending = profileRequest();
+      expect(pending.request.body).toEqual({ name: data.name, email: data.email, password: 'NuevaClave123' });
+      expect(Object.keys(pending.request.body)).not.toContain('role');
+      pending.flush(data); h.detectChanges();
+      expect(h.routeNativeElement!.textContent).toContain('sesiones anteriores');
+      expect(h.routeNativeElement!.textContent).not.toContain('NuevaClave123');
+    });
+
+    it('validates locally before sending', async () => {
+      const h = await editor();
+      fill(h, '#profile-name', '   '); fill(h, '#profile-email', 'no-es-correo'); fill(h, '#profile-password', 'corta'); submit(h);
+      http().expectNone(r => r.method === 'PATCH');
+      const page = h.routeNativeElement!;
+      for (const id of ['#profile-name', '#profile-email', '#profile-password']) expect(page.querySelector(id)!.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it.each([[409, 'ya está registrado'], [400, 'Revisa los datos'], [403, 'No tienes permiso'], [404, 'ya no existe']])(
+      'keeps the form open and explains error %s', async (status, text) => {
+        const h = await editor(); submit(h);
+        profileRequest().flush({}, { status, statusText: 'Error' }); h.detectChanges();
+        expect(h.routeNativeElement!.querySelector('.profile-form')).not.toBeNull();
+        expect(h.routeNativeElement!.querySelector('.profile-error')!.textContent).toContain(text);
+      });
+
+    it('cancels without sending and restores the original data on reopen', async () => {
+      const h = await editor();
+      fill(h, '#profile-name', 'Descartado'); click(h, '.cancel-profile');
+      expect(h.routeNativeElement!.querySelector('.profile-form')).toBeNull();
+      click(h, '.edit-profile');
+      expect(h.routeNativeElement!.querySelector<HTMLInputElement>('#profile-name')!.value).toBe(data.name);
+      http().expectNone(r => r.method === 'PATCH');
+    });
+  });
 });

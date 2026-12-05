@@ -1,3 +1,4 @@
+import { RichText } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,7 +11,7 @@ import { Availability } from './availability';
 import { PhotoCarousel } from '../../shared/photo-carousel/photo-carousel';
 
 @Component({
-  selector: 'app-hotel-detail', imports: [RouterLink, SiteHeader, SiteFooter, Availability, PhotoCarousel],
+  selector: 'app-hotel-detail', imports: [RichText, RouterLink, SiteHeader, SiteFooter, Availability, PhotoCarousel],
   templateUrl: './detail.html', styleUrl: './hotels.css', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HotelDetail implements OnInit {

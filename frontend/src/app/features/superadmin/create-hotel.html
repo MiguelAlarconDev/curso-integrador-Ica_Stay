@@ -13,9 +13,15 @@
             @if (field.type === 'textarea') {
               <textarea [id]="field.key" [formControlName]="field.key" [maxlength]="field.max" rows="4"
                 [attr.aria-invalid]="invalid(field.key)" [attr.aria-describedby]="field.key + '-help'"></textarea>
+            } @else if (field.type === 'password') {
+              <div class="password-field">
+                <input #secret [id]="field.key" type="password" [formControlName]="field.key" [maxlength]="field.max" required autocomplete="new-password"
+                  [attr.aria-invalid]="invalid(field.key)" [attr.aria-describedby]="field.key + '-help'">
+                <app-password-toggle [target]="secret" />
+              </div>
             } @else {
               <input [id]="field.key" [type]="field.type" [formControlName]="field.key" [maxlength]="field.max" required
-                [attr.autocomplete]="field.type === 'password' ? 'new-password' : 'off'"
+                autocomplete="off"
                 [attr.aria-invalid]="invalid(field.key)" [attr.aria-describedby]="field.key + '-help'">
             }
             <span [id]="field.key + '-help'" [class.field-error]="invalid(field.key)">

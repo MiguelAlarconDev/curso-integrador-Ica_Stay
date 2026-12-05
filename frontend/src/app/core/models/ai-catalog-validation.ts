@@ -1,3 +1,4 @@
+import { MAX_GUESTS } from './reservation';
 import { AiCatalog } from './ai-chat';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -11,7 +12,7 @@ export function readAiCatalog(value: unknown): AiCatalog | undefined {
     || !Number.isFinite(Date.parse(value['checkedAt'])) || typeof value['roomsRequested'] !== 'boolean'
     || !Array.isArray(value['hotels']) || value['hotels'].length > 3) return undefined;
   const dated = date(value['checkIn']) && date(value['checkOut']) && value['checkOut'] > value['checkIn']
-    && Number.isInteger(value['guests']) && Number(value['guests']) >= 1 && Number(value['guests']) <= 20;
+    && Number.isInteger(value['guests']) && Number(value['guests']) >= 1 && Number(value['guests']) <= MAX_GUESTS;
   if (!dated && !(value['checkIn'] === null && value['checkOut'] === null && value['guests'] === null)) return undefined;
   if (dated && !value['roomsRequested']) return undefined;
   const ids = new Set<string>();

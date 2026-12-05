@@ -31,7 +31,7 @@
       @for (stay of stays(); track stay.id) {
         <article class="stay" [class.stay-main]="stay.type === 'principal'">
           <app-hotel-cover class="stay-photo" [hotelId]="stay.id" [name]="stay.name" [fallback]="{ src: stay.photo, alt: stay.alt }" />
-          <div class="stay-copy"><span class="eyebrow">{{ stay.city }}</span><h3>{{ stay.name }}</h3><p>{{ stay.address }}</p>@if (stay.description) { <p>{{ stay.description }}</p> }
+          <div class="stay-copy"><span class="eyebrow">{{ stay.city }}</span><h3>{{ stay.name }}</h3><p>{{ stay.address }}</p>@if (stay.description) { <p>{{ stay.description | richTextPlain }}</p> }
             <a class="text-link" [routerLink]="['/hotels', stay.id]">Ver detalles de {{ stay.name }}</a>
           </div>
         </article>

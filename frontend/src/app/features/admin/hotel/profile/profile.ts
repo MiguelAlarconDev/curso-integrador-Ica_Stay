@@ -1,3 +1,4 @@
+import { RichTextToolbar } from '../../../../shared/rich-text/rich-text-toolbar';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
@@ -19,7 +20,7 @@ function textValidator(max: number, required = true): ValidatorFn {
 }
 
 @Component({
-  selector: 'app-hotel-profile', imports: [ReactiveFormsModule, PhotoGalleryManager],
+  selector: 'app-hotel-profile', imports: [RichTextToolbar, ReactiveFormsModule, PhotoGalleryManager],
   templateUrl: './profile.html', styleUrl: './profile.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

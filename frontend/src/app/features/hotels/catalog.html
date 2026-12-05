@@ -41,7 +41,7 @@
               <span class="eyebrow">{{ hotel.city }}</span>
               <h2><a [routerLink]="['/hotels', hotel.id]" [queryParams]="query()">{{ hotel.name }}</a></h2>
               <p class="address">{{ hotel.address }}</p>
-              <p class="description">{{ hotel.description || 'Sin descripción disponible.' }}</p>
+              <p class="description">{{ (hotel.description | richTextPlain) || 'Sin descripción disponible.' }}</p>
               <a class="text-link" [routerLink]="['/hotels', hotel.id]" [queryParams]="query()" [attr.aria-label]="'Ver detalles de ' + hotel.name">Ver detalles</a>
             </div>
           </article>

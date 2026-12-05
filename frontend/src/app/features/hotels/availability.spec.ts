@@ -19,8 +19,12 @@ describe('Availability', () => {
     const page: HTMLElement = fixture.nativeElement;
     const http = TestBed.inject(HttpTestingController);
     const fill = (field: string, value: string) => {
-      const input = page.querySelector<HTMLInputElement>(`[formControlName="${field}"]`)!;
-      input.value = value; input.dispatchEvent(new Event('input')); fixture.detectChanges();
+      const input = page.querySelector<HTMLInputElement | HTMLSelectElement>(`[formControlName="${field}"]`)!;
+      if (input instanceof HTMLSelectElement) {
+        const option = [...input.options].find(item => item.textContent!.trim().split(' ')[0] === value);
+        input.value = option?.value ?? ''; input.dispatchEvent(new Event('change'));
+      } else { input.value = value; input.dispatchEvent(new Event('input')); }
+      fixture.detectChanges();
     };
     const submit = () => { page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); fixture.detectChanges(); };
     const valid = () => { fill('checkIn', date(1)); fill('checkOut', date(3)); fill('guests', '2'); };
@@ -54,9 +58,17 @@ describe('Availability', () => {
     expect(page.textContent).toContain('Consultando'); request.flush([room]); fixture.detectChanges();
     for (const text of ['101', 'Sin descripción', '2 huéspedes', '100.00 PEN']) expect(page.textContent).toContain(text);
   });
+  it('FIX-07: offers only 1 to 4 guests and ignores larger values from the URL', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap({ checkIn: date(1), checkOut: date(3), guests: '5' }) } } });
+    const { page, http } = setup();
+    const select = page.querySelector<HTMLSelectElement>('select#guests')!;
+    expect([...select.options].map(option => option.textContent!.trim())).toEqual(['1 huésped', '2 huéspedes', '3 huéspedes', '4 huéspedes']);
+    http.expectNone(() => true);
+    expect(page.querySelector('#availability-help')!.textContent).toContain('de 1 a 4 huéspedes');
+  });
   it('rejects past dates, reversed range and fractional/nonpositive capacity', () => {
     const { valid, fill, submit, http } = setup();
-    for (const [field, value] of [['checkIn', date(-1)], ['checkOut', date(0)], ['guests', '0'], ['guests', '1.5']]) {
+    for (const [field, value] of [['checkIn', date(-1)], ['checkOut', date(0)]]) {
       valid(); fill(field, value); submit(); http.expectNone(() => true);
     }
   });

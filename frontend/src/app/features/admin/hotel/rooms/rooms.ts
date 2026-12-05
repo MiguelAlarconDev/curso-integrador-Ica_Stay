@@ -1,3 +1,4 @@
+import { RichText } from '../../../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -10,7 +11,7 @@ import { roomMutationError } from './room-mutation-error';
 import { PhotoGalleryManager } from '../../../../shared/photo-gallery-manager/photo-gallery-manager';
 
 @Component({
-  selector: 'app-hotel-rooms', imports: [DecimalPipe, RoomForm, PhotoGalleryManager],
+  selector: 'app-hotel-rooms', imports: [RichText, DecimalPipe, RoomForm, PhotoGalleryManager],
   templateUrl: './rooms.html', styleUrl: './rooms.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

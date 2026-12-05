@@ -334,3 +334,14 @@ pertenencia, roles, históricos, contrato sin campos sensibles, estados persisti
 validación de filtros, paginación, orden estable y límites de solapamiento.
 Las pruebas existentes de creación de reservas y gestión de habitaciones siguen
 pasando. `git diff --check`: sin errores.
+
+## FIX-08 — Formato seguro en descripciones (2026-12-04)
+
+Las descripciones de hoteles y habitaciones admiten un subconjunto de Markdown: `**negrita**`,
+`*cursiva*`/`_cursiva_`, listas con `- ` o `1. `, párrafos separados por una línea en blanco y
+saltos de línea. Se guardan como texto y `shared/rich-text` las convierte en datos que se
+muestran por interpolación de Angular, sin `innerHTML` ni `bypassSecurityTrust*`: el HTML aparece
+como texto. Las descripciones anteriores se muestran igual, como párrafos. Los formularios
+administrativos (perfil del hotel, habitación, detalle de hotel del SUPER_ADMIN) incluyen una
+barra de formato (Ctrl+B / Ctrl+I) y vista previa. El catálogo y la portada muestran un extracto
+sin marcas. El backend no cambia.

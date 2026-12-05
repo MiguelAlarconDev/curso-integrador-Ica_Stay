@@ -20,11 +20,7 @@ public class UserService {
         // One database-wide lock, held until commit/rollback, also across application instances.
         jdbc.execute("SELECT pg_advisory_xact_lock(741003)");
         try {
-            var currentActor = users.findAccess(actor.id()).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-            if (!"ACTIVE".equals(currentActor.status()) || !"SUPER_ADMIN".equals(currentActor.role())
-                    || currentActor.tokenVersion() != actor.tokenVersion()) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-            }
+            requireActiveSuperAdmin(actor);
             if (request == null || !("ACTIVE".equals(request.status()) || "INACTIVE".equals(request.status()))) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "estado invalido");
             }
@@ -49,6 +45,15 @@ public class UserService {
         } catch (RuntimeException exception) {
             AUDIT.warn("actor={} target={} result=REJECTED", actor.id(), id);
             throw exception;
+        }
+    }
+    /** Re-checks in the database that the token still belongs to an active SUPER_ADMIN (role alone is not enough). */
+    @Transactional(readOnly = true)
+    public void requireActiveSuperAdmin(pe.edu.utp.icastay.auth.AuthenticatedUser actor) {
+        var currentActor = actor == null ? null : users.findAccess(actor.id()).orElse(null);
+        if (currentActor == null || !"ACTIVE".equals(currentActor.status()) || !"SUPER_ADMIN".equals(currentActor.role())
+                || currentActor.tokenVersion() != actor.tokenVersion()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
     }
     @Transactional(readOnly = true)

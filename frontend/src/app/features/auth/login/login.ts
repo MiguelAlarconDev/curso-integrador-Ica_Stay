@@ -1,3 +1,4 @@
+import { PasswordToggle } from '../../../shared/password-toggle/password-toggle';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -9,7 +10,7 @@ import { SiteHeader } from '../../../shared/site-header/site-header';
 import { bookingReturn } from '../../../core/auth/booking-return';
 
 @Component({
-  selector: 'app-login', imports: [ReactiveFormsModule, RouterLink, SiteHeader],
+  selector: 'app-login', imports: [ReactiveFormsModule, RouterLink, SiteHeader, PasswordToggle],
   templateUrl: './login.html', styleUrl: './login.css', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Login {

@@ -1,3 +1,4 @@
+import { RichTextPlainPipe } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -17,7 +18,7 @@ const FALLBACKS: CoverFallback[] = [
 ];
 
 @Component({
-  selector: 'app-hotel-catalog', imports: [RouterLink, ReactiveFormsModule, SiteHeader, SiteFooter, HotelCover],
+  selector: 'app-hotel-catalog', imports: [RichTextPlainPipe, RouterLink, ReactiveFormsModule, SiteHeader, SiteFooter, HotelCover],
   templateUrl: './catalog.html', styleUrls: ['./hotels.css', './catalog.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HotelCatalog implements OnInit {

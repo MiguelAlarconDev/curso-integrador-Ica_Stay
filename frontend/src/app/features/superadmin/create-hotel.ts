@@ -1,3 +1,4 @@
+import { PasswordToggle } from '../../shared/password-toggle/password-toggle';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,7 +16,7 @@ function passwordBytes(control: AbstractControl) {
 }
 
 @Component({
-  selector: 'app-create-hotel', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule],
+  selector: 'app-create-hotel', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule, PasswordToggle],
   templateUrl: './create-hotel.html', styleUrls: ['./superadmin-shell.css', './create-hotel.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateHotel {

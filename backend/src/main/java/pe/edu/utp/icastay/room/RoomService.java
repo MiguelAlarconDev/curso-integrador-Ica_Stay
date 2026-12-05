@@ -48,6 +48,8 @@ public class RoomService {
             org.springframework.data.domain.Pageable pageable) {
         if (checkIn == null && checkOut == null && guests == null) return listVisibleByActiveHotel(hotelId, pageable);
         if (checkIn == null || checkOut == null || guests == null || guests <= 0) throw invalid("indique fechas y huespedes positivos");
+        if (guests > pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS)
+            throw invalid("maximo " + pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS + " huespedes por reserva");
         java.time.LocalDate start, end;
         java.time.Instant now = clock.instant();
         try {

@@ -6,11 +6,13 @@
       <legend class="visually-hidden">Fechas y huéspedes</legend>
       <div class="field"><label for="check-in">Entrada</label><input id="check-in" type="date" formControlName="checkIn"></div>
       <div class="field"><label for="check-out">Salida</label><input id="check-out" type="date" formControlName="checkOut"></div>
-      <div class="field"><label for="guests">Huéspedes</label><input id="guests" type="number" min="1" max="2147483647" step="1" formControlName="guests"></div>
+      <div class="field"><label for="guests">Huéspedes</label><select id="guests" formControlName="guests" aria-describedby="availability-help">
+        @for (option of guestOptions; track option) { <option [ngValue]="option">{{ option }} {{ option === 1 ? 'huésped' : 'huéspedes' }}</option> }
+      </select></div>
       <div class="field"><button class="btn btn-primary" [disabled]="loading()">{{ loading() ? 'Consultando…' : 'Consultar disponibilidad' }}</button></div>
     </fieldset>
   </form>
-  <p id="availability-help" class="help-text">Entrada desde hoy (UTC), salida posterior y huéspedes enteros positivos. Consultar no retiene una habitación.</p>
+  <p id="availability-help" class="help-text">Entrada desde hoy (UTC), salida posterior y de 1 a {{ maxGuests }} huéspedes por reserva, sin superar la capacidad de la habitación. Consultar no retiene una habitación.</p>
   @if (form.invalid && form.touched) { <p role="alert" class="alert alert-error">Revisa las fechas y el número de huéspedes.</p> }
   <div [attr.aria-busy]="loading()">
     @if (loading()) { <p role="status" class="text-muted">Consultando habitaciones…</p> }
@@ -24,7 +26,7 @@
             <app-photo-carousel class="room-photos" [hotelId]="hotelId()" [roomId]="room.id" [label]="'Habitación ' + room.number" />
             <div class="room-body">
               <h3>Habitación {{ room.number }}</h3>
-              <p class="text-muted">{{ room.description || 'Sin descripción disponible.' }}</p>
+              <app-rich-text class="text-muted room-description" [text]="room.description" empty="Sin descripción disponible." />
               <p class="room-capacity"><span class="badge">Capacidad: {{ room.capacity }} huéspedes</span></p>
               <p class="price">{{ room.pricePerNight | number:'1.2-2' }} {{ room.currency }} <small>por noche</small></p>
               <button class="btn btn-outline select-room" (click)="select(room)" [disabled]="bookingBusy() || bookingTerminal()"

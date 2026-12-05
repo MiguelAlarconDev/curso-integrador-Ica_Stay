@@ -58,7 +58,7 @@
       } @else if (detail(); as room) {
         <p class="eyebrow">Detalle de habitación</p>
         <h2>Habitación {{ room.number }}</h2>
-        <p class="description">{{ room.description || 'Sin descripción.' }}</p>
+        <app-rich-text class="description" [text]="room.description" empty="Sin descripción." />
         <dl>
           <div><dt>Capacidad</dt><dd>{{ room.capacity }} personas</dd></div>
           <div><dt>Precio por noche</dt><dd>{{ room.pricePerNight | number:'1.2-2' }} {{ room.currency }}</dd></div>

@@ -47,3 +47,16 @@ Validacion manual de 7.2, 7.3.1-7.3.3 y 7.4.1-7.4.3 aprobada por el responsable;
 - Archivos actualizados en 7.5: README.md, specs superadmin-*.md y fixture de AdminRoomHttpIntegrationTest. Sin cambios funcionales ni dependencias.
 
 Preparado tecnicamente para commit y revision de merge. En despliegue, aplicar V2 con Flyway y reiniciar todas las instancias para que usen la validacion de version JWT. No se verificaron proveedores de pagos externos (fuera del alcance implementado).
+
+## FIX-06 — Edición de perfil por SUPER_ADMIN (2026-12-04)
+
+`PATCH /api/v1/superadmin/users/{id}` con `{ name, email, password? }`. Solo acepta esas
+claves (cualquier otra, como `role` o `status`, devuelve 400). El backend comprueba en base
+de datos que el actor sea SUPER_ADMIN activo con token vigente. Reutiliza las validaciones
+de registro (nombre ≤160, correo válido y normalizado, contraseña ≥8 y ≤72 bytes). El correo
+debe ser único (409). Si la contraseña está vacía o falta, se conserva la actual; si no, se
+guarda con BCrypt y se incrementa `token_version`, lo que cierra las sesiones del usuario.
+Un cambio de correo también invalida sus tokens. La respuesta es `SuperadminUserDetail`,
+sin contraseña ni hash. Frontend: formulario «Editar perfil» en el detalle de usuario.
+FIX-05: componente `shared/password-toggle` (ojo mostrar/ocultar) en login, registro, crear
+hotel y edición de perfil.

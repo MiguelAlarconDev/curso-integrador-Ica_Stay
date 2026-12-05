@@ -23,8 +23,9 @@
         </div>
         <div class="field">
           <label for="hotel-description">Descripción (opcional)</label>
-          <textarea id="hotel-description" formControlName="description" rows="6"
+          <textarea #descriptionField id="hotel-description" formControlName="description" rows="6"
             [attr.aria-invalid]="invalid('description')" aria-describedby="description-help"></textarea>
+          <app-rich-text-toolbar [target]="descriptionField" [control]="form.controls.description" label="la descripción del hotel" />
           <small id="description-help" [class.error]="invalid('description')">{{ invalid('description') ? 'La descripción no puede superar 5000 caracteres.' : 'Máximo 5000 caracteres.' }}</small>
         </div>
         <div class="location-fields">

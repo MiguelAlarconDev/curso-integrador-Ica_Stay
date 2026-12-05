@@ -87,7 +87,7 @@ class AvailabilityIntegrationTest {
         String later = LocalDate.now(ZoneOffset.UTC).plusDays(3).toString();
         mvc.perform(get(path).param("checkIn", future).param("checkOut", later).param("guests", "2")).andExpect(status().isOk());
         mvc.perform(get(path).param("checkIn", future)).andExpect(status().isBadRequest());
-        for (String guests : new String[] {"", "0", "-1", "1.5", "2147483648"}) {
+        for (String guests : new String[] {"", "0", "-1", "1.5", "5", "2147483648"}) {
             mvc.perform(get(path).param("checkIn", future).param("checkOut", later).param("guests", guests)).andExpect(status().isBadRequest());
         }
     }

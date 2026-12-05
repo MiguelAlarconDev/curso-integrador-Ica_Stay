@@ -18,8 +18,9 @@
         @for (field of fields; track field.key) {
           <div class="field"><label [for]="field.key">{{ field.label }}</label>
             @if (field.key === 'description') {
-              <textarea [id]="field.key" [formControlName]="field.key" [maxlength]="field.max" rows="4"
+              <textarea #descriptionField [id]="field.key" [formControlName]="field.key" [maxlength]="field.max" rows="5"
                 [attr.aria-invalid]="form.controls[field.key].touched && form.controls[field.key].invalid" [attr.aria-describedby]="field.key + '-help'"></textarea>
+              <app-rich-text-toolbar [target]="descriptionField" [control]="form.controls[field.key]" label="la descripción del hotel" />
             } @else {
               <input [id]="field.key" [formControlName]="field.key" [maxlength]="field.max" required
                 [attr.aria-invalid]="form.controls[field.key].touched && form.controls[field.key].invalid" [attr.aria-describedby]="field.key + '-help'">

@@ -22,7 +22,7 @@
       <div class="detail-layout">
         <article class="detail-about">
           <h2>Sobre el alojamiento</h2>
-          <p class="description">{{ hotel.description || 'Sin descripción disponible.' }}</p>
+          <app-rich-text class="description" [text]="hotel.description" empty="Sin descripción disponible." />
         </article>
         <aside class="panel detail-facts" aria-label="Datos del hotel">
           <dl class="summary-list"><dt>Dirección</dt><dd>{{ hotel.address }}</dd><dt>Ciudad</dt><dd>{{ hotel.city }}</dd></dl>

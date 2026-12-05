@@ -1,3 +1,4 @@
+import { RichTextPlainPipe } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HotelService } from '../../core/services/hotel.service';
@@ -10,7 +11,7 @@ import { HotelCover } from '../../shared/hotel-cover/hotel-cover';
 
 @Component({
   selector: 'app-home',
-  imports: [SiteHeader, SiteFooter, SearchBar, RouterLink, HotelCover],
+  imports: [RichTextPlainPipe, SiteHeader, SiteFooter, SearchBar, RouterLink, HotelCover],
   templateUrl: './home.html',
   styleUrl: './home.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

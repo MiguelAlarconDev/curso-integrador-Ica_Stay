@@ -36,6 +36,16 @@ describe('Register', () => {
     return { fixture, page, fill, submit, valid };
   }
 
+  it('FIX-05: hides both password fields by default and offers eye toggles', () => {
+    const fixture = TestBed.createComponent(Register); fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelectorAll('input[type="password"]').length).toBe(2);
+    for (const input of page.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+      const toggle = input.parentElement!.querySelector<HTMLButtonElement>('.password-toggle')!;
+      expect(toggle.getAttribute('aria-controls')).toBe(input.id);
+      toggle.click(); fixture.detectChanges(); expect(input.type).toBe('text');
+    }
+  });
   it('makes /register public and provides an existing-account link', async () => {
     const harness = await RouterTestingHarness.create('/register');
     expect(harness.routeNativeElement!.querySelector('form')).not.toBeNull();

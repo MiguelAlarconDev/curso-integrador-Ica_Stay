@@ -93,6 +93,32 @@ public class AuthService {
         }
     }
 
+    /**
+     * Superadmin edit of an existing account: name and email are validated like registration and
+     * the email must stay unique. A blank password keeps the current hash; otherwise it is BCrypt-hashed
+     * and earlier tokens are revoked. Role and status are never touched here.
+     */
+    @Transactional
+    public void updateProfile(java.util.UUID id, String name, String email, String password) {
+        UserEntity user = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        name = normalizeName(name);
+        email = normalizeRegisterEmail(email);
+        String hash = null;
+        if (password != null && !password.isEmpty()) {
+            password = validatePassword(password);
+            if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw invalidRegistration();
+            hash = passwordEncoder.encode(password);
+        }
+        if (users.existsByEmailAndIdNot(email, id)) throw emailAlreadyRegistered();
+        user.updateProfile(name, email);
+        if (hash != null) user.replacePasswordHash(hash);
+        try {
+            users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw emailAlreadyRegistered();
+        }
+    }
+
     private String normalizeName(String name) {
         if (name == null || name.isBlank()) {
             throw invalidRegistration();

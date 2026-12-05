@@ -38,9 +38,9 @@ public record AiCatalogQuery(String city, String name, boolean rooms, String che
         if (guestCounts.size() == 1 && guestCounts.getFirst().matches("[0-9]{1,2}")) guests = Integer.valueOf(guestCounts.getFirst());
         boolean availability = !dates.isEmpty() || !guestCounts.isEmpty()
                 || Pattern.compile("\\b(disponibilidad|hoy|manana|fechas|entrada|salida)\\b").matcher(text).find();
-        if (availability && (dates.size() != 2 || guests == null || guests < 1 || guests > 20))
+        if (availability && (dates.size() != 2 || guests == null || guests < 1 || guests > pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS))
             return Optional.of(new Plan(Optional.empty(), "Para comprobar disponibilidad faltan o no son válidas las fechas/huéspedes: "
-                    + "indica entrada y salida AAAA-MM-DD y entre 1 y 20 huéspedes por habitación."));
+                    + "indica entrada y salida AAAA-MM-DD y entre 1 y " + pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS + " huéspedes por reserva."));
         boolean rooms = availability || Pattern.compile("habitacion|precio|tarifa|capacidad").matcher(text).find();
         return Optional.of(new Plan(Optional.of(new AiCatalogQuery(city, name, rooms,
                 availability ? dates.get(0) : null, availability ? dates.get(1) : null, guests)), null));

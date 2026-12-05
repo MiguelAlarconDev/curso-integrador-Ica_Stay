@@ -149,6 +149,17 @@ class ReservationServiceTest {
     }
 
     @Test
+    void guestsSuperiorAlLimiteDeCuatroDevuelve400AunqueLaCapacidadSeaMayor() {
+        CreateReservationRequest request = new CreateReservationRequest(ROOM_ID, CHECK_IN, CHECK_OUT, 5);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.create(GUEST_ID, request));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(users, rooms, hotels, reservations);
+    }
+
+    @Test
     void guestsSuperiorACapacidadDevuelve400() {
         RoomEntity room = activeRoom(1, BigDecimal.TEN);
         when(users.existsByIdAndStatus(GUEST_ID, "ACTIVE")).thenReturn(true);

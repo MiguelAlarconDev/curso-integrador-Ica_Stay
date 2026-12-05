@@ -174,7 +174,7 @@ describe('Hotel rooms', () => {
 
   it.each([false, true])('cancels the form without writes (editing=%s)', edit => {
     const { page, fixture, http, open, fill } = editor(); open(edit); fill('number', '999');
-    page.querySelector<HTMLButtonElement>('form button[type="button"]')!.click(); fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('form .btn-outline[type="button"]')!.click(); fixture.detectChanges();
     expect(page.querySelector('form')).toBeNull(); expect(page.textContent).toContain('Habitación 101');
     http.expectNone(() => true);
   });

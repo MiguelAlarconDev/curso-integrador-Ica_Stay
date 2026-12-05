@@ -37,6 +37,16 @@ describe('Login', () => {
     TestBed.inject(HttpTestingController).expectOne(`${TestBed.inject(API_BASE_URL)}/api/v1/auth/login`).flush({ token, tokenType: 'Bearer' });
     expect(navigate).toHaveBeenCalledWith(expected);
   });
+  it('FIX-05: hides the password by default and offers an eye toggle', () => {
+    const fixture = TestBed.createComponent(Login); fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelectorAll('input[type="password"]').length).toBe(1);
+    for (const input of page.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+      const toggle = input.parentElement!.querySelector<HTMLButtonElement>('.password-toggle')!;
+      expect(toggle.getAttribute('aria-controls')).toBe(input.id);
+      toggle.click(); fixture.detectChanges(); expect(input.type).toBe('text');
+    }
+  });
   it('validates missing values and invalid email without sending', () => {
     const { page, submit, fill } = setup(); submit();
     expect(page.textContent).toContain('Ingresa un correo electrónico válido');

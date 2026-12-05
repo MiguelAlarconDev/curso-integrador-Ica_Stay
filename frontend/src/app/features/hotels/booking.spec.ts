@@ -48,6 +48,13 @@ describe('Booking confirmation', () => {
   it.each(['HOTEL_ADMIN', 'SUPER_ADMIN'])('does not offer booking to %s', role => {
     const { page, http } = setup(role); expect(page.querySelector('.create-booking')).toBeNull(); http.expectNone(api);
   });
+  it.each([[{ capacity: 2 }, 3], [{ capacity: 8 }, 5]])('FIX-07: refuses %o with %i guests before posting', (room, guests) => {
+    const { fixture, page, confirm, submit, http } = setup();
+    fixture.componentRef.setInput('room', { id: 'room', number: '101', description: null, pricePerNight: 100, currency: 'PEN', ...room });
+    fixture.componentRef.setInput('query', { ...query, guests }); fixture.detectChanges();
+    confirm(); submit(); http.expectNone(api);
+    expect(page.textContent).toContain(`hasta ${Math.min(4, room.capacity)} huéspedes`);
+  });
   it('sends anonymous visitors to login with safe criteria and without identity', () => {
     const { page, http } = setup(null); const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page.querySelector<HTMLButtonElement>('.login-booking')!.click();

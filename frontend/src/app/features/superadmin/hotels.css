@@ -18,3 +18,4 @@ dl { margin: 12px 0 0; }
 dt { margin-top: 10px; font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 dd { margin: 4px 0 0; }
 .pagination { margin-top: 28px; justify-content: center; }
+.profile-form .note, .profile-form [role="alert"] { grid-column: 1 / -1; margin-block: 0; }

@@ -1,3 +1,4 @@
+import { RichTextToolbar } from '../../../../shared/rich-text/rich-text-toolbar';
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,7 +19,7 @@ const priceValidator: ValidatorFn = control => {
 };
 
 @Component({
-  selector: 'app-room-form', imports: [ReactiveFormsModule], templateUrl: './room-form.html',
+  selector: 'app-room-form', imports: [RichTextToolbar, ReactiveFormsModule], templateUrl: './room-form.html',
   styleUrl: './room-form.css', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoomForm implements OnInit, AfterViewInit {

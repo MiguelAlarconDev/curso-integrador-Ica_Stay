@@ -61,6 +61,10 @@ public class ReservationService {
         if (request.guests() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "guests debe ser mayor que 0");
         }
+        if (request.guests() > ReservationLimits.MAX_GUESTS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "guests no puede superar " + ReservationLimits.MAX_GUESTS + " por reserva");
+        }
         if (request.checkIn().isBefore(LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkIn no puede ser anterior a hoy UTC");
         }

@@ -1,3 +1,4 @@
+import { RichText } from '../../shared/rich-text/rich-text';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Booking } from './booking';
@@ -8,21 +9,24 @@ import { finalize, Subscription } from 'rxjs';
 import { RoomService } from '../../core/services/room.service';
 import { AvailabilityQuery, RoomView } from '../../core/models/room';
 import { PhotoCarousel } from '../../shared/photo-carousel/photo-carousel';
+import { GUEST_OPTIONS, MAX_GUESTS } from '../../core/models/reservation';
 
 const validQuery: ValidatorFn = control => {
   const { checkIn, checkOut, guests } = control.value;
   const date = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
   return date(checkIn) && date(checkOut) && checkIn >= new Date().toISOString().slice(0, 10) && checkOut > checkIn
-    && Number.isInteger(guests) && guests > 0 && guests <= 2147483647 ? null : { availability: true };
+    && Number.isInteger(guests) && guests > 0 && guests <= MAX_GUESTS ? null : { availability: true };
 };
 @Component({
-  selector: 'app-availability', imports: [ReactiveFormsModule, DecimalPipe, Booking, PhotoCarousel],
+  selector: 'app-availability', imports: [RichText, ReactiveFormsModule, DecimalPipe, Booking, PhotoCarousel],
   templateUrl: './availability.html', styleUrl: './hotels.css', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Availability implements OnInit {
   readonly hotelId = input.required<string>();
   readonly hotelName = input('');
   private readonly route = inject(ActivatedRoute, { optional: true });
+  protected readonly guestOptions = GUEST_OPTIONS;
+  protected readonly maxGuests = MAX_GUESTS;
   protected readonly selected = signal<RoomView | null>(null);
   protected readonly applied = signal<AvailabilityQuery | null>(null);
   protected readonly bookingBusy = signal(false);

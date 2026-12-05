@@ -40,6 +40,15 @@ describe('Create hotel and administrator', () => {
     h.routeNativeElement!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); h.detectChanges();
   }
 
+  it('FIX-05: hides both administrator password fields by default and offers eye toggles', async () => {
+    const h = await open(); const page = h.routeNativeElement!;
+    expect(page.querySelectorAll('input[type="password"]').length).toBe(2);
+    for (const input of page.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
+      const toggle = input.parentElement!.querySelector<HTMLButtonElement>('.password-toggle')!;
+      expect(toggle.getAttribute('aria-controls')).toBe(input.id);
+      toggle.click(); h.detectChanges(); expect(input.type).toBe('text');
+    }
+  });
   it('validates required fields without posting', async () => {
     const h = await open(); submit(h);
     expect(h.routeNativeElement!.querySelectorAll('[aria-invalid="true"]').length).toBe(7);

@@ -82,3 +82,11 @@ Ver [detalle y estado administrativo](superadmin-edit-hotel.md).
 La confirmación transaccional mediante endpoint autenticado de simulación se incorpora en [pagos simulados 6.2/6.3](simulated-payments.md). Integración real de MercadoPago, cancelación, políticas de reembolso y facturación siguen pendientes.
 
 [Notion](https://app.notion.com/p/3e82918d49f4817f94f1c329d2ff194f?pvs=204) · [Decisiones](../decisions/architecture-decisions.md)
+
+## FIX-07 — Máximo 4 huéspedes por reserva (2026-12-04)
+
+`ReservationLimits.MAX_GUESTS = 4`. Una reserva admite de 1 a `min(4, capacidad)` huéspedes.
+`POST /reservations` y la búsqueda de disponibilidad responden 400 por encima de 4, aunque la
+habitación tenga más capacidad. La consulta de la IA pide entre 1 y 4. El frontend usa un
+selector de 1 a 4 y vuelve a comprobar la capacidad antes de enviar. Sin migraciones: las
+reservas históricas no cambian. La capacidad de una habitación puede seguir siendo mayor que 4.

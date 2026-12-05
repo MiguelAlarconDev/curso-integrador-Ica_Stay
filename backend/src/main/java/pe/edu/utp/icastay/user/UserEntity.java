@@ -58,6 +58,18 @@ public class UserEntity {
 
     public long getTokenVersion() { return tokenVersion; }
 
+    /** Superadmin profile edit: only name and email; role and status keep their own rules. */
+    public void updateProfile(String name, String email) {
+        this.name = name;
+        this.email = email;
+    }
+
+    /** Replaces the stored hash and revokes every token issued before the change. */
+    public void replacePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.tokenVersion++;
+    }
+
     public UUID getId() { return id; }
     public String getName() { return name; }
     public String getEmail() { return email; }

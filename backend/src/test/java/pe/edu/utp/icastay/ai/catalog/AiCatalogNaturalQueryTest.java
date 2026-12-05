@@ -26,10 +26,10 @@ class AiCatalogNaturalQueryTest {
         assertEquals("Oasis Ica", query.name()); assertNull(query.city());
         assertEquals("2026-12-15", query.checkIn()); assertEquals("2026-12-17", query.checkOut()); assertEquals(2, query.guests());
     }
-    @ParameterizedTest @ValueSource(strings = {"0", "-1", "21", "1000", "1.5", "2,5"})
+    @ParameterizedTest @ValueSource(strings = {"0", "-1", "5", "21", "1000", "1.5", "2,5"})
     void rejectsInvalidGuestCounts(String guests) {
         var plan = AiCatalogQuery.parse("Habitaciones en Ica del 2030-01-02 al 2030-01-04 para " + guests + " huéspedes").orElseThrow();
-        assertTrue(plan.query().isEmpty()); assertTrue(plan.clarification().contains("1 y 20"));
+        assertTrue(plan.query().isEmpty()); assertTrue(plan.clarification().contains("1 y 4"));
         assertFalse(plan.clarification().contains("Indica la ciudad"));
     }
     @Test void partialAvailabilityAsksOnlyForMissingCriteriaAndRoomListingStaysUndated() {

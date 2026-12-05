@@ -11,8 +11,10 @@
       @if (message()) { <p role="status">{{ message() }}</p> }
       @if (mutationError()) { <p role="alert">{{ mutationError() }}</p> }
       <div class="actions" [attr.aria-busy]="busy()">
+        <button class="btn btn-outline edit-profile" type="button" (click)="startEdit()" [disabled]="busy() || saving() || editing()"
+          [attr.aria-expanded]="editing()" aria-controls="profile-editor">Editar perfil</button>
         <button class="btn btn-outline status-action" type="button" (click)="askStatus()"
-          [disabled]="busy() || !!pendingStatus() || (user.id === auth.userId() && user.status === 'ACTIVE')">
+          [disabled]="busy() || saving() || editing() || !!pendingStatus() || (user.id === auth.userId() && user.status === 'ACTIVE')">
           {{ user.status === 'ACTIVE' ? 'Desactivar usuario' : 'Activar usuario' }}</button>
       </div>
       @if (user.id === auth.userId()) { <p>No puedes desactivar tu propia cuenta.</p> }
@@ -25,6 +27,31 @@
         </section>
       }
       @if (busy()) { <p role="status">Guardando estado...</p> }
+      @if (editing()) {
+        <section id="profile-editor" aria-labelledby="profile-editor-title">
+          <h2 id="profile-editor-title">Editar perfil</h2>
+          <form class="profile-form" [formGroup]="profile" (ngSubmit)="saveProfile()" novalidate [attr.aria-busy]="saving()">
+            <div class="field"><label for="profile-name">Nombre</label>
+              <input id="profile-name" formControlName="name" maxlength="160" autocomplete="off" required [readOnly]="saving()"
+                [attr.aria-invalid]="invalid('name')" aria-describedby="profile-name-error">
+              <span id="profile-name-error" class="field-error">@if (invalid('name')) { Ingresa un nombre de hasta 160 caracteres. }</span></div>
+            <div class="field"><label for="profile-email">Correo electrónico</label>
+              <input id="profile-email" type="email" formControlName="email" maxlength="254" autocomplete="off" inputmode="email" required [readOnly]="saving()"
+                [attr.aria-invalid]="invalid('email')" aria-describedby="profile-email-error">
+              <span id="profile-email-error" class="field-error">@if (invalid('email')) { Ingresa un correo electrónico válido. }</span></div>
+            <div class="field"><label for="profile-password">Nueva contraseña (opcional)</label>
+              <div class="password-field"><input #profilePassword id="profile-password" type="password" formControlName="password" autocomplete="new-password"
+                [readOnly]="saving()" [attr.aria-invalid]="invalid('password')" aria-describedby="profile-password-help">
+                <app-password-toggle [target]="profilePassword" /></div>
+              <span id="profile-password-help" [class.field-error]="invalid('password')">
+                @if (invalid('password')) { Usa al menos 8 caracteres. } Déjala vacía para conservar la actual. Si la cambias, se cierran sus sesiones.</span></div>
+            <p class="note">El rol ({{ user.role }}) y el estado no se modifican desde este formulario.</p>
+            @if (profileError()) { <p role="alert" class="profile-error">{{ profileError() }}</p> }
+            <div class="actions"><button class="btn btn-primary save-profile" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</button>
+              <button class="btn btn-outline cancel-profile" type="button" [disabled]="saving()" (click)="cancelEdit()">Cancelar</button></div>
+          </form>
+        </section>
+      }
       <dl><dt>Nombre</dt><dd>{{ user.name }}</dd><dt>Correo</dt><dd>{{ user.email }}</dd>
         <dt>Rol</dt><dd>{{ user.role }}</dd><dt>Estado</dt><dd>{{ user.status === 'ACTIVE' ? 'Activo' : 'Inactivo' }}</dd>
         <dt>Identificador</dt><dd>{{ user.id }}</dd></dl>

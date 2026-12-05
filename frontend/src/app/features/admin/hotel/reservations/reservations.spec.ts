@@ -61,6 +61,46 @@ describe('Hotel reservations', () => {
     expect(page.querySelector('.details')).toBeNull(); expect(page.querySelector('.next')).toBeNull();
   });
 
+  it('refreshes unchanged filters after a payment and reads the confirmed detail', () => {
+    const { fixture, page, list, apply, click, http } = setup();
+    apply(); apply();
+    const refresh = list();
+    const confirmed = { ...reservation, status: 'CONFIRMED' };
+    refresh.flush({ ...result, content: [confirmed] }); fixture.detectChanges();
+    expect(page.querySelector('tbody')!.textContent).toContain('Confirmada');
+    expect(page.querySelector('tbody')!.textContent).not.toContain('Pendiente de pago');
+    click('.details');
+    http.expectOne(`${api}/${reservation.id}`).flush(confirmed); fixture.detectChanges();
+    expect(page.querySelector('#reservation-detail')!.textContent).toContain('Confirmada');
+  });
+
+  it('refreshes unchanged pending filters using server totals after a payment', () => {
+    const { fixture, page, list, fill, apply } = setup();
+    fill('status', 'PENDING_PAYMENT'); apply(); list().flush(result); fixture.detectChanges();
+    apply(); apply();
+    const refresh = list();
+    expect(refresh.request.params.get('status')).toBe('PENDING_PAYMENT');
+    refresh.flush({ ...result, content: [], totalElements: 0, totalPages: 0 }); fixture.detectChanges();
+    expect(page.textContent).toContain('No hay reservas');
+    expect(page.querySelector('.details')).toBeNull();
+  });
+
+  it('refreshes the current page and applied filters, discarding stale detail and draft filters', () => {
+    const { fixture, page, list, fill, apply, click, http } = setup();
+    fill('status', 'PENDING_PAYMENT'); apply(); list().flush(result); fixture.detectChanges();
+    click('.next'); list().flush({ ...result, page: 1 }); fixture.detectChanges();
+    click('.details'); http.expectOne(`${api}/${reservation.id}`).flush(reservation); fixture.detectChanges();
+    fill('status', 'CONFIRMED');
+    click('.refresh'); click('.refresh');
+    const refresh = list();
+    expect(refresh.request.params.get('page')).toBe('1');
+    expect(refresh.request.params.get('status')).toBe('PENDING_PAYMENT');
+    expect(page.querySelector('#reservation-detail')!.textContent?.trim()).toBe('');
+    refresh.flush({ ...result, page: 1, content: [], totalElements: 20, totalPages: 1 }); fixture.detectChanges();
+    expect(page.textContent).toContain('No hay reservas');
+    expect(page.querySelector<HTMLButtonElement>('.refresh')!.disabled).toBe(false);
+  });
+
   it('applies only supported filters, preserves them across pages and clears to page zero', () => {
     const { fixture, page, list, fill, apply, click, http } = setup();
     fill('status', 'CONFIRMED'); fill('from', '2026-11-01'); fill('to', '2026-11-30');

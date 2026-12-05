@@ -48,7 +48,7 @@ export class HotelReservations implements OnInit {
   protected apply(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     const filters = this.form.getRawValue();
-    if (JSON.stringify(filters) === JSON.stringify(this.applied) && this.requestedPage === 0 && !this.error()) return;
+    if (JSON.stringify(filters) === JSON.stringify(this.applied) && this.requestedPage === 0 && this.loading()) return;
     this.applied = filters; this.load(0);
   }
 

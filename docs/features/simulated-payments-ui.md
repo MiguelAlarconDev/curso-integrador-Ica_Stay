@@ -31,4 +31,11 @@ Pasarelas reales, tarjetas, backend, HOTEL_ADMIN, dependencias nuevas y reenvío
 
 ## Validación
 
+2026-12-04: verificada persistencia mediante HTTP real y PostgreSQL aislado: APPROVED
+confirma y REJECTED conserva PENDING_PAYMENT; consultas USER y HOTEL_ADMIN reflejan
+el estado guardado. Una pantalla HOTEL_ADMIN ya abierta conserva su última consulta:
+«Actualizar reservas» vuelve a consultar la página y filtros aplicados y descarta el
+detalle anterior. Reaplicar filtros idénticos también consulta; solo se bloquean
+solicitudes idénticas pendientes. No hay actualización automática entre sesiones.
+
 48 pruebas Angular focalizadas de reservas y pagos aprobadas (24 nuevas de pagos), sin ejecutar la suite completa. Build de producción aprobado. Pendiente validación manual en navegador con backend real: aprobación/rechazo, sesión expirada, pérdida de conexión, navegación por teclado y presentación móvil.

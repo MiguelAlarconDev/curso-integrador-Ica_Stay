@@ -7,6 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.sql.Timestamp;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -30,8 +34,10 @@ import pe.edu.utp.icastay.reservation.CreateReservationRequest;
 import pe.edu.utp.icastay.reservation.ReservationService;
 import pe.edu.utp.icastay.user.UserEntity;
 
-@SpringBootTest(properties = "icastay.security.jwt.secret=12345678901234567890123456789012")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "icastay.security.jwt.secret=12345678901234567890123456789012")
 class PaymentIntegrationTest {
+    @org.springframework.beans.factory.annotation.Value("${local.server.port}") int port;
     @Autowired PaymentService payments;
     @Autowired ReservationService reservations;
     @MockitoSpyBean PaymentAttemptRepository attempts;
@@ -105,6 +111,38 @@ class PaymentIntegrationTest {
         assertEquals(Timestamp.from(now), jdbc.queryForObject("SELECT updated_at FROM reservations WHERE id=?", Timestamp.class, reservation));
         conflict(() -> pay(PaymentResult.APPROVED)); conflict(() -> pay(PaymentResult.REJECTED));
         assertEquals(1, count());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(PaymentResult.class)
+    void paymentPersistsAcrossHttpRequestsAndBothRoleViews(PaymentResult result) throws Exception {
+        var client = HttpClient.newHttpClient();
+        String base = "http://localhost:" + port + "/api/v1";
+        var response = client.send(HttpRequest.newBuilder(URI.create(base + "/payments/simulate"))
+                .header("Authorization", bearer(guest, "USER")).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body(reservation, result.name()))).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, response.statusCode(), response.body());
+        String expected = result == PaymentResult.APPROVED ? "CONFIRMED" : "PENDING_PAYMENT";
+        assertEquals(expected, state());
+        assertEquals(result.name(), jdbc.queryForObject(
+                "SELECT status FROM payment_attempts WHERE reservation_id=?", String.class, reservation));
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        for (String path : List.of("/reservations/me", "/reservations/" + reservation,
+                "/admin/hotel/reservations?status=" + expected, "/admin/hotel/reservations/" + reservation)) {
+            boolean adminView = path.startsWith("/admin/");
+            var read = client.send(HttpRequest.newBuilder(URI.create(base + path))
+                    .header("Authorization", bearer(adminView ? admin : guest, adminView ? "HOTEL_ADMIN" : "USER"))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, read.statusCode(), read.body());
+            var value = json.readTree(read.body());
+            if (value.has("content")) {
+                assertEquals(1, value.get("totalElements").asInt());
+                value = value.get("content").get(0);
+            }
+            assertEquals(reservation.toString(), value.get("id").asString());
+            assertEquals(expected, value.get("status").asString(), path);
+        }
     }
 
     @Test void rejectedPreservesReservationAndAllowsRetryWithUniqueReference() {

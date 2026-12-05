@@ -14,6 +14,7 @@
   <div class="actions"><button class="btn btn-primary" type="submit" [disabled]="form.invalid">Aplicar filtros</button>
     <button class="btn btn-outline" type="button" (click)="clear()">Limpiar filtros</button></div>
 </form>
+<button class="btn btn-outline refresh" type="button" [disabled]="loading()" (click)="retry()">Actualizar reservas</button>
 <section #listRegion tabindex="-1" aria-label="Listado de reservas" [attr.aria-busy]="loading()">
   @if (loading()) { <p role="status">Cargando reservas…</p> }
   @else if (error()) { <p role="alert" class="alert alert-error">{{ error() }}</p><button class="btn btn-outline retry" (click)="retry()">Reintentar</button> }

@@ -26,6 +26,8 @@
               }
             ],
             "styles": [
+              "src/styles/tokens.css",
+              "src/styles/material-theme.scss",
               "src/styles.css"
             ]
           },

@@ -8,9 +8,11 @@ import { SuperadminNav } from './superadmin-nav';
 import { AuthService } from '../../core/services/auth.service';
 import { SuperadminUserService } from '../../core/services/superadmin-user.service';
 import { SuperadminUserPage } from '../../core/models/superadmin-user';
+import { LucideChevronLeft, LucideChevronRight, LucideRefreshCw, LucideSearch } from '@lucide/angular';
+import { DsBadge, DsButton, DsState } from '../../shared/ui';
 
 @Component({
-  selector: 'app-superadmin-users', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule],
+  selector: 'app-superadmin-users', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule, DsButton, DsBadge, DsState, LucideSearch, LucideRefreshCw, LucideChevronLeft, LucideChevronRight],
   templateUrl: './users.html', styleUrls: ['./superadmin-shell.css', './hotels.css', './users.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuperadminUsers implements OnInit {

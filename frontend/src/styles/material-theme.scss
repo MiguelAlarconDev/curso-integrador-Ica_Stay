@@ -1,0 +1,45 @@
+// IcaStay Material 3 theme. Compiled with the sass bundled in @angular/build (no extra dependency).
+// mat.theme() supplies every --mat-sys-* token; theme-overrides pins the brand roles to the DS tokens,
+// so Material components and CDK overlays (dialogs, menus, tooltips, snackbars) share one identity.
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (primary: mat.$green-palette, tertiary: mat.$orange-palette, theme-type: light),
+    typography: (plain-family: 'Inter, system-ui, sans-serif', brand-family: '"Plus Jakarta Sans", Inter, system-ui, sans-serif'),
+    density: 0,
+  ));
+  @include mat.theme-overrides((
+    primary: #234E42,
+    on-primary: #FFFFFF,
+    primary-container: #E3ECE8,
+    on-primary-container: #1A3B32,
+    secondary: #8A5A2B,
+    on-secondary: #FFFFFF,
+    secondary-container: #F6EADB,
+    on-secondary-container: #4A2E12,
+    tertiary: #8A5A2B,
+    background: #FAF7F2,
+    on-background: #26332F,
+    surface: #FAF7F2,
+    on-surface: #26332F,
+    on-surface-variant: #56625D,
+    surface-container-lowest: #FFFFFF,
+    surface-container-low: #FCFAF6,
+    surface-container: #F6F2EB,
+    surface-container-high: #F1ECE3,
+    surface-container-highest: #ECE6DB,
+    outline: #8C7F6B,
+    outline-variant: #E4DCCF,
+    error: #9B2F20,
+    on-error: #FFFFFF,
+    corner-small: 6px,
+    corner-medium: 10px,
+    corner-large: 16px,
+  ));
+}
+
+// Overlays live under <body>, outside app components: give them the DS font and text color.
+.cdk-overlay-container { font-family: var(--ds-font-sans); color: var(--ds-color-text); }
+.cdk-overlay-dark-backdrop { background: var(--ds-color-overlay); }

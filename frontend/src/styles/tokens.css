@@ -1,0 +1,74 @@
+/* =========================================================
+   IcaStay Design System 3.0 — semantic tokens (--ds-*)
+   Source of truth for new UI. Legacy --ica-* tokens in styles.css
+   stay untouched until each screen is migrated (see docs).
+   ========================================================= */
+:root {
+  /* Brand palette (raw values: use the semantic tokens below in components) */
+  --ds-brand-oasis: #234E42;
+  --ds-brand-oasis-strong: #1A3B32;
+  --ds-brand-oasis-soft: #E3ECE8;
+  --ds-brand-sand: #D4A373;
+  --ds-brand-sand-strong: #8A5A2B;
+  --ds-brand-sand-soft: #F6EADB;
+  --ds-brand-ivory: #FAF7F2;
+  --ds-brand-charcoal: #26332F;
+
+  /* Color — roles */
+  --ds-color-bg: var(--ds-brand-ivory);
+  --ds-color-surface: #FFFFFF;
+  --ds-color-surface-muted: #F3EEE6;
+  --ds-color-text: var(--ds-brand-charcoal);
+  --ds-color-text-muted: #56625D;          /* 5.9:1 on ivory */
+  --ds-color-text-inverse: #FFFFFF;
+  --ds-color-primary: var(--ds-brand-oasis); /* 9.5:1 with white */
+  --ds-color-primary-hover: var(--ds-brand-oasis-strong);
+  --ds-color-primary-soft: var(--ds-brand-oasis-soft);
+  --ds-color-on-primary: #FFFFFF;
+  --ds-color-accent: var(--ds-brand-sand);   /* decorative: borders, highlights, never body text */
+  --ds-color-accent-text: var(--ds-brand-sand-strong); /* 5.6:1 on ivory */
+  --ds-color-accent-soft: var(--ds-brand-sand-soft);
+  --ds-color-border: #E4DCCF;
+  --ds-color-border-strong: #8C7F6B;   /* 3.9:1 on white: form-control boundaries (WCAG 1.4.11) */
+  --ds-color-overlay: rgb(38 51 47 / .48);
+
+  /* Color — feedback states (text / background / border) */
+  --ds-color-success: #24613F;  --ds-color-success-bg: #E5F1EA;  --ds-color-success-border: #A9CDB8;
+  --ds-color-warning: #7A4E00;  --ds-color-warning-bg: #FBF0DA;  --ds-color-warning-border: #E8C887;
+  --ds-color-danger:  #9B2F20;  --ds-color-danger-bg:  #FBE9E5;  --ds-color-danger-border:  #E6B1A6;
+  --ds-color-info:    #285673;  --ds-color-info-bg:    #E4EEF5;  --ds-color-info-border:    #A9C4D8;
+
+  /* Typography */
+  --ds-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --ds-font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --ds-text-xs: .75rem;  --ds-text-sm: .875rem; --ds-text-md: 1rem;   --ds-text-lg: 1.125rem;
+  --ds-text-xl: 1.25rem; --ds-text-2xl: 1.5rem; --ds-text-3xl: 2rem;  --ds-text-display: clamp(2rem, 4.5vw, 3rem);
+  --ds-weight-regular: 400; --ds-weight-medium: 500; --ds-weight-semibold: 600; --ds-weight-bold: 700;
+  --ds-leading-tight: 1.2; --ds-leading-normal: 1.5; --ds-leading-relaxed: 1.7;
+  --ds-tracking-wide: .04em;
+
+  /* Spacing (4px scale) */
+  --ds-space-1: .25rem; --ds-space-2: .5rem;  --ds-space-3: .75rem; --ds-space-4: 1rem;
+  --ds-space-5: 1.25rem; --ds-space-6: 1.5rem; --ds-space-8: 2rem;  --ds-space-10: 2.5rem; --ds-space-12: 3rem;
+
+  /* Radius */
+  --ds-radius-sm: 6px; --ds-radius-md: 10px; --ds-radius-lg: 16px; --ds-radius-pill: 999px;
+
+  /* Elevation */
+  --ds-shadow-sm: 0 1px 2px rgb(38 51 47 / .06), 0 1px 3px rgb(38 51 47 / .08);
+  --ds-shadow-md: 0 4px 12px -2px rgb(38 51 47 / .12);
+  --ds-shadow-lg: 0 16px 40px -12px rgb(38 51 47 / .28);
+
+  /* Interaction states */
+  --ds-focus-ring: 0 0 0 2px var(--ds-color-surface), 0 0 0 4px var(--ds-color-primary);
+  --ds-state-hover-opacity: .08;
+  --ds-disabled-opacity: .55;
+
+  /* Motion */
+  --ds-duration-fast: 120ms; --ds-duration-base: 200ms;
+  --ds-ease: cubic-bezier(.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ds-duration-fast: 0ms; --ds-duration-base: 0ms; }
+}

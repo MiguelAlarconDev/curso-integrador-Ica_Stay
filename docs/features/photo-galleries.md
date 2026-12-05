@@ -1,5 +1,65 @@
 # IcaStay 2.0.5 — Galerías de hoteles y habitaciones
 
+## Almacenamiento Supabase (2026-12-04)
+
+`PHOTO_STORAGE_PROVIDER=local` es el defecto para desarrollo; conserva
+`PHOTO_STORAGE_ROOT`. `supabase` selecciona `SupabasePhotoStorage`, sin dependencias
+nuevas, mediante HttpClient de Java y API REST de Storage. Un proveedor desconocido
+o configuración incompleta de Supabase impide arrancar; no se deriva silenciosamente
+al disco efímero. Se conservan PhotoStorage, claves, tablas, endpoints, permisos,
+validación de imágenes, compensación y cola durable de borrados.
+
+### Variables del backend en Render
+
+| Variable | Valor/uso |
+|---|---|
+| `PHOTO_STORAGE_PROVIDER` | `supabase` |
+| `SUPABASE_URL` | URL HTTPS del proyecto, sin `/storage/v1`, query ni credenciales |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave JWT legacy `service_role`, guardada como secreto solo en Render/backend |
+| `PHOTO_WEBP_DECODER` | Ruta de FFmpeg si no está disponible en PATH; validación WebP existente |
+
+El bucket fijo es **`icastay-photos`**, privado. Antes del cambio de proveedor,
+crearlo manualmente en Supabase con máximo 5 MiB y MIME JPEG/PNG/WebP. El adaptador
+no crea ni publica buckets. No dar permisos anónimos de escritura/lectura ni
+exponer la clave en Angular/Vercel. La clave de servicio evita RLS: el backend
+continúa comprobando propiedad y visibilidad antes de acceder a objetos.
+
+POST de bytes usa `x-upsert: false`; GET autenticado sirve contenido mediante
+las rutas existentes; DELETE envía una única clave exacta en `prefixes`.
+Las peticiones tienen límites de tiempo/tamaño, no siguen redirecciones y no
+reintentan subidas inciertas. Errores remotos se sanitizan. Un objeto ausente se
+traduce a 404 en lectura y éxito idempotente en borrado; bucket ausente, permisos
+o fallo de red conservan el borrado pendiente. Una subida de resultado incierto
+puede dejar un objeto huérfano: no se borra automáticamente.
+
+### Cambio de proveedor y aceptación
+
+Antes de activar Supabase, copiar los archivos recuperables conservando sus
+`storage_key` y verificar bytes y metadatos, incluyendo las claves de borrados
+pendientes. Planificar el corte sin escrituras concurrentes; la cola pasa a actuar
+sobre el proveedor seleccionado. No hay migración ni eliminación automática,
+ni cambios SQL. Conservar respaldo local y de PostgreSQL. Registros cuyos archivos
+ya se perdieron requieren respaldo o nueva subida; cambiar proveedor no los recupera.
+
+Portadas, carruseles de hotel/habitación y gestor administrativo muestran una
+imagen estática etiquetada «Imagen referencial» si falla la descarga/decodificación.
+No se cambian registros ni se reintenta la imagen referencial en bucle.
+
+Aceptación: store/read/delete privados, claves hotel/habitación, sin sobrescritura,
+errores y límites cubiertos con servidor HTTP local simulado; regresiones de API,
+autorización, compensación y limpieza sobre PostgreSQL aislado. La prueba real del
+bucket y Render queda pendiente del despliegue autorizado; este cambio no los toca.
+
+Validación local: 44 pruebas existentes de almacenamiento, validación, migraciones
+y HTTP de fotografías aprobadas en PostgreSQL 18 aislado; 15 pruebas del adaptador
+y selección de proveedor aprobadas contra HTTP simulado (incluidos timeout,
+interrupción y límites). Angular: 30 pruebas focalizadas aprobadas. No se probó
+Supabase real ni se crearon/eliminaron objetos o registros de producción.
+
+Referencias: [API de Storage](https://supabase.com/docs/guides/storage),
+[contrato REST del cliente oficial](https://github.com/supabase/storage-js/blob/master/src/packages/StorageFileApi.ts),
+[errores](https://supabase.com/docs/guides/storage/debugging/error-codes).
+
 **Estado:** en revisión
 
 **Responsable:** por asignar

@@ -19,8 +19,11 @@
     <ol class="photos">
       @for (photo of photos(); track photo.id; let i = $index) {
         <li>
-          @if (images()[photo.id]; as src) {
-            <img [src]="src" [alt]="photo.altText || label + ', fotografía ' + (i + 1)" />
+          @if (failedImages().has(photo.id)) {
+            <img src="/images/home/hotel-dunas.webp" alt="Alojamiento referencial" />
+            <span>Imagen referencial</span>
+          } @else if (images()[photo.id]; as src) {
+            <img (error)="imageFailed(photo.id)" [src]="src" [alt]="photo.altText || label + ', fotografía ' + (i + 1)" />
           } @else { <div class="image-placeholder" role="img" [attr.aria-label]="'Cargando fotografía ' + (i + 1)"></div> }
           <div class="caption"><strong>Fotografía {{ i + 1 }}</strong>@if (photo.isCover) { <span class="cover">Portada</span> }</div>
           <div class="controls">

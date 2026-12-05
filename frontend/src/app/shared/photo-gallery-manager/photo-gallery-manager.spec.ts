@@ -46,6 +46,26 @@ describe('PhotoGalleryManager', () => {
     expect(page.textContent).toContain('Todavía no hay fotografías');
     expect(page.textContent).toContain('0 / 15');
   });
+
+  it('replaces undecodable admin content with a labelled fallback and keeps metadata', () => {
+    const { fixture, page, http } = setup([photo('a')]);
+    page.querySelector('.photos img')!.dispatchEvent(new Event('error')); fixture.detectChanges();
+    expect(page.querySelector('.photos img')!.getAttribute('src')).toBe('/images/home/hotel-dunas.webp');
+    expect(page.textContent).toContain('Imagen referencial');
+    expect(page.querySelectorAll('.photos li').length).toBe(1);
+    page.querySelector('.photos img')!.dispatchEvent(new Event('error')); fixture.detectChanges();
+    http.expectNone(() => true);
+  });
+
+  it('shows a fallback when the protected download fails', () => {
+    const { fixture, page, http, click } = setup([], false);
+    click('Gestionar fotografías');
+    http.expectOne(admin).flush([photo('a')]);
+    http.expectOne(admin + '/a/content').flush(null, { status: 404, statusText: 'Missing' });
+    fixture.detectChanges();
+    expect(page.querySelector('.photos img')!.getAttribute('src')).toBe('/images/home/hotel-dunas.webp');
+    expect(page.textContent).toContain('Imagen referencial');
+  });
   it('serializes uploads, deduplicates selection, shows progress and revokes previews', () => {
     const { select, page, http, fixture, read } = setup();
     const a = new File(['a'], 'a.png', { type: 'image/png' });
@@ -130,7 +150,7 @@ describe('PhotoGalleryManager', () => {
     http.expectOne(admin + '/a/content').flush(Object.assign(new Blob(['x']), { tag: 'a' }));
     http.expectOne(admin + '/b/content').flush(null, { status: 404, statusText: 'Missing' }); fixture.detectChanges();
     expect(page.querySelector('li img')?.getAttribute('src')).toBe('blob:a');
-    expect(page.querySelector('.image-placeholder')).not.toBeNull();
+    expect(page.textContent).toContain('Imagen referencial');
     expect(page.querySelector<HTMLInputElement>('input')!.disabled).toBe(false);
     click('Actualizar galería'); http.expectOne(admin).flush([]);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:a');

@@ -56,6 +56,18 @@ describe('PhotoCarousel', () => {
     expect(page.querySelector('.carousel-next')).toBeNull(); expect(page.querySelector('.dots')).toBeNull();
   });
 
+  it.each([undefined, 'r'])('replaces a broken hotel/room image without retrying the fallback (%s)', roomId => {
+    const { fixture, page, http } = setup({ roomId });
+    http.expectOne(`${api}${roomId ? '/rooms/r' : ''}/photos`).flush([photo('a', 0), photo('b', 1)]);
+    fixture.detectChanges();
+    page.querySelector('img')!.dispatchEvent(new Event('error')); fixture.detectChanges();
+    expect(page.querySelector('img')!.getAttribute('src')).toBe('/images/home/hotel-dunas.webp');
+    expect(page.textContent).toContain('Imagen referencial');
+    expect(page.querySelectorAll('.slide').length).toBe(2);
+    page.querySelector('img')!.dispatchEvent(new Event('error')); fixture.detectChanges();
+    http.expectNone(() => true);
+  });
+
   it.each([[[] as unknown[], 200], [{}, 404]])('falls back to the labelled referential image when the gallery is %j (%s)', (body, status) => {
     const { fixture, page, http } = setup({ fallback: { src: '/images/home/hotel-dunas.webp', alt: 'Referencial' } });
     http.expectOne(`${api}/photos`).flush(body, { status, statusText: 'x' }); fixture.detectChanges();

@@ -21,12 +21,17 @@ export class PhotoCarousel {
   protected readonly service = inject(PhotoGalleryService);
   protected readonly photos = signal<PhotoView[]>([]);
   protected readonly loaded = signal(false);
+  protected readonly failed = signal<Set<string>>(new Set());
+  protected readonly errorFallback = computed(() => this.fallback() ?? {
+    src: '/images/home/hotel-dunas.webp', alt: 'Alojamiento referencial',
+  });
+  protected imageFailed(id: string): void { this.failed.update(ids => new Set([...ids, id])); }
   protected readonly index = signal(0);
   protected readonly total = computed(() => this.photos().length);
 
   constructor() {
     toObservable(computed(() => ({ hotel: this.hotelId(), room: this.roomId() }))).pipe(
-      tap(() => { this.loaded.set(false); this.photos.set([]); this.index.set(0); }),
+      tap(() => { this.loaded.set(false); this.failed.set(new Set()); this.photos.set([]); this.index.set(0); }),
       switchMap(({ hotel, room }) => this.service.publicList(hotel, room).pipe(catchError(() => of([] as PhotoView[])))),
       takeUntilDestroyed(),
     ).subscribe(photos => {

@@ -6,8 +6,13 @@
         @for (photo of photos(); track photo.id; let i = $index) {
           <li class="slide" aria-roledescription="diapositiva" [attr.aria-label]="(i + 1) + ' de ' + total()"
             [attr.aria-hidden]="i !== index()" [attr.inert]="i !== index() ? '' : null">
-            <img [src]="service.imageUrl(photo)" [alt]="alt(photo, i)" [attr.width]="photo.width" [attr.height]="photo.height"
+            @if (failed().has(photo.id)) {
+              <img [src]="errorFallback().src" [alt]="errorFallback().alt" loading="lazy" decoding="async">
+              <span class="referential-label">Imagen referencial</span>
+            } @else {
+            <img (error)="imageFailed(photo.id)" [src]="service.imageUrl(photo)" [alt]="alt(photo, i)" [attr.width]="photo.width" [attr.height]="photo.height"
               [attr.loading]="i === 0 ? 'eager' : 'lazy'" decoding="async">
+            }
           </li>
         }
       </ul>

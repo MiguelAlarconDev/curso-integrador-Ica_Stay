@@ -25,6 +25,9 @@ spring:
 
 icastay:
   photos:
+    provider: ${PHOTO_STORAGE_PROVIDER:local}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
     root: ${PHOTO_STORAGE_ROOT:${user.home}/.icastay/photos}
     webp-decoder: ${PHOTO_WEBP_DECODER:ffmpeg}
   ai:

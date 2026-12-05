@@ -11,7 +11,7 @@ export interface CoverFallback { src: string; alt: string; }
   selector: 'app-hotel-cover',
   template: `
     @if (cover(); as photo) {
-      <img [src]="service.imageUrl(photo)" [alt]="photo.altText || 'Portada de ' + name()" [attr.width]="photo.width" [attr.height]="photo.height" loading="lazy" decoding="async">
+      <img [src]="service.imageUrl(photo)" (error)="cover.set(null)" [alt]="photo.altText || 'Portada de ' + name()" [attr.width]="photo.width" [attr.height]="photo.height" loading="lazy" decoding="async">
     } @else if (loaded()) {
       <img [src]="fallback().src" [alt]="fallback().alt" loading="lazy" decoding="async">
       <span class="badge">Imagen referencial</span>

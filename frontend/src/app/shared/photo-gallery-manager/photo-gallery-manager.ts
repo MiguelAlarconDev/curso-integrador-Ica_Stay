@@ -35,6 +35,8 @@ export class PhotoGalleryManager implements OnChanges, OnDestroy {
   protected readonly notice = signal('');
   protected readonly pendingDelete = signal<string | null>(null);
   /** Object URLs for JWT-protected admin content, keyed by photo id. */
+  protected readonly failedImages = signal<Set<string>>(new Set());
+  protected imageFailed(id: string): void { this.failedImages.update(ids => new Set([...ids, id])); }
   protected readonly images = signal<Record<string, string>>({});
   protected get limit() { return this.roomId ? 10 : 15; }
 
@@ -54,13 +56,13 @@ export class PhotoGalleryManager implements OnChanges, OnDestroy {
   private clearImages(): void {
     this.imageRequests.unsubscribe(); this.imageRequests = new Subscription();
     Object.values(this.images()).forEach(url => URL.revokeObjectURL(url));
-    this.images.set({});
+    this.images.set({}); this.failedImages.set(new Set());
   }
   private loadImages(photos: PhotoView[]): void {
     this.clearImages();
     photos.forEach(photo => this.imageRequests.add(this.service.adminImage(photo).subscribe({
       next: blob => this.images.update(images => ({ ...images, [photo.id]: URL.createObjectURL(blob) })),
-      error: () => undefined, // The tile keeps its placeholder; management actions stay available.
+      error: () => this.imageFailed(photo.id),
     })));
   }
   protected load(): void {

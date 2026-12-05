@@ -1,22 +1,29 @@
 <a class="skip-link" href="#admin-content">Saltar al contenido</a>
-<div class="admin-shell">
+<div class="admin-shell ds-admin">
   <aside class="sidebar" aria-label="Panel del hotel">
-    <a class="wordmark" routerLink="/" aria-label="Ica Stay, catálogo público">ICA STAY<span>ESPACIO DEL HOTEL</span></a>
+    <a class="wordmark" routerLink="/" aria-label="Ica Stay, catálogo público"><span class="mark" aria-hidden="true">I</span>IcaStay<small>Espacio del hotel</small></a>
     <nav aria-label="Administración del hotel">
+      <span class="nav-label">Gestión</span>
       @for (link of links; track link.path) {
         <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-          ariaCurrentWhenActive="page">{{ link.label }}</a>
+          ariaCurrentWhenActive="page">
+          @switch (link.icon) {
+            @case ('overview') { <svg lucideLayoutDashboard [size]="18" aria-hidden="true" /> }
+            @case ('hotel') { <svg lucideStore [size]="18" aria-hidden="true" /> }
+            @case ('rooms') { <svg lucideBedDouble [size]="18" aria-hidden="true" /> }
+            @default { <svg lucideCalendarDays [size]="18" aria-hidden="true" /> }
+          }{{ link.label }}</a>
       }
     </nav>
     <div class="sidebar-actions">
-      <a routerLink="/">Volver al catálogo</a>
-      <button type="button" (click)="logout()">Cerrar sesión</button>
+      <a routerLink="/"><svg lucideHouse [size]="16" aria-hidden="true" />Volver al catálogo</a>
+      <button type="button" (click)="logout()"><svg lucideLogOut [size]="16" aria-hidden="true" />Cerrar sesión</button>
     </div>
   </aside>
   <div class="workspace">
     <header class="admin-header">
       <div><span class="eyebrow">Administración · Ica Stay</span><h1>{{ section() }}</h1></div>
-      <div class="identity"><span class="role">HOTEL_ADMIN</span><span class="email">{{ auth.email() }}</span></div>
+      <div class="identity"><span class="avatar" aria-hidden="true">{{ initial() }}</span><span class="who"><span class="email">{{ auth.email() }}</span><span class="role">HOTEL_ADMIN</span></span></div>
     </header>
     <main id="admin-content" tabindex="-1"><router-outlet /></main>
     <footer>Hospitalidad con identidad local.</footer>

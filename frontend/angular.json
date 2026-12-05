@@ -28,7 +28,8 @@
             "styles": [
               "src/styles/tokens.css",
               "src/styles/material-theme.scss",
-              "src/styles.css"
+              "src/styles.css",
+              "src/styles/admin.css"
             ]
           },
           "configurations": {
@@ -74,7 +75,10 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": "vitest-base.config.mts"
+          }
         }
       }
     }

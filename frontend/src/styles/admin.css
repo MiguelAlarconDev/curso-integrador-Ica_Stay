@@ -1,0 +1,103 @@
+/* =========================================================
+   IcaStay Design System 3.0 — admin surface (03.4)
+   Linear-inspired density for HOTEL_ADMIN and SUPER_ADMIN.
+   Everything is scoped to `.ds-admin` (set by AdminLayout and SuperadminLayout), so public screens
+   are untouched. Legacy --ica-* tokens are remapped to --ds-* only inside this scope: component
+   stylesheets that still read --ica-* adopt the DS palette without being rewritten.
+   ========================================================= */
+.ds-admin {
+  --ica-green: var(--ds-color-primary);
+  --ica-gold: var(--ds-color-accent);
+  --ica-arena: var(--ds-color-border);
+  --ica-cream: var(--ds-color-bg);
+  --ica-text: var(--ds-color-text);
+  --ica-ink: var(--ds-color-text);
+  --ica-sand: var(--ds-color-surface-muted);
+  --ica-paper: var(--ds-color-surface);
+  --ica-white: var(--ds-color-surface);
+  --ica-clay: var(--ds-color-danger);
+  --ica-clay-dark: var(--ds-color-danger);
+  --ica-muted: var(--ds-color-text-muted);
+  --ica-line: var(--ds-color-border);
+  --font-display: var(--ds-font-display);
+  --font-body: var(--ds-font-sans);
+  --radius-sm: var(--ds-radius-sm);
+  --radius-md: var(--ds-radius-md);
+  --radius-lg: var(--ds-radius-md);
+  --transition: var(--ds-duration-fast) var(--ds-ease);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-color-text);
+  background: var(--ds-color-bg);
+}
+.ds-admin h1, .ds-admin h2, .ds-admin h3 { font-family: var(--ds-font-display); letter-spacing: -.02em; line-height: var(--ds-leading-tight); }
+.ds-admin :focus-visible { outline: none; box-shadow: var(--ds-focus-ring); }
+.ds-admin .eyebrow { margin-bottom: var(--ds-space-2); color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: .08em; }
+.ds-admin .text-muted, .ds-admin .help-text { color: var(--ds-color-text-muted); }
+.ds-admin .help-text { font-size: var(--ds-text-xs); }
+
+/* Buttons */
+.ds-admin .btn { min-height: 36px; padding: 0 var(--ds-space-4); gap: var(--ds-space-2); border-radius: var(--ds-radius-sm);
+  font: var(--ds-weight-medium) var(--ds-text-sm)/1.2 var(--ds-font-sans);
+  transition: background-color var(--ds-duration-fast) var(--ds-ease), border-color var(--ds-duration-fast) var(--ds-ease), color var(--ds-duration-fast) var(--ds-ease); }
+.ds-admin .btn:hover { transform: none; }
+.ds-admin .btn-primary { background: var(--ds-color-primary); border-color: var(--ds-color-primary); color: var(--ds-color-on-primary); box-shadow: var(--ds-shadow-sm); }
+.ds-admin .btn-primary:hover:not(:disabled) { background: var(--ds-color-primary-hover); }
+.ds-admin .btn-outline { background: var(--ds-color-surface); border-color: var(--ds-color-border-strong); color: var(--ds-color-text); }
+.ds-admin .btn-outline:hover:not(:disabled) { background: var(--ds-color-surface-muted); color: var(--ds-color-text); }
+.ds-admin .btn-danger { background: var(--ds-color-surface); border-color: var(--ds-color-danger-border); color: var(--ds-color-danger); }
+.ds-admin .btn-danger:hover:not(:disabled) { background: var(--ds-color-danger-bg); color: var(--ds-color-danger); }
+.ds-admin .btn-sm { min-height: 32px; padding: 0 var(--ds-space-3); font-size: var(--ds-text-sm); }
+.ds-admin .btn:disabled { opacity: var(--ds-disabled-opacity); }
+
+/* Surfaces */
+.ds-admin .panel, .ds-admin .item-card { background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); box-shadow: none; }
+.ds-admin .panel { padding: clamp(var(--ds-space-4), 2.5vw, var(--ds-space-6)); }
+.ds-admin .item-card:hover { border-color: var(--ds-color-border-strong); box-shadow: none; }
+.ds-admin .panel-title { margin-bottom: var(--ds-space-3); color: var(--ds-color-text); font-size: var(--ds-text-lg); }
+.ds-admin .empty-state { padding: var(--ds-space-10) var(--ds-space-4); border: 1px dashed var(--ds-color-border-strong); border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface); color: var(--ds-color-text-muted); }
+
+/* Forms */
+.ds-admin .field { gap: var(--ds-space-1); }
+.ds-admin .field label, .ds-admin label { color: var(--ds-color-text); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); letter-spacing: 0; text-transform: none; }
+.ds-admin input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), .ds-admin select, .ds-admin textarea {
+  min-height: 38px; padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface); color: var(--ds-color-text); font: inherit; font-size: var(--ds-text-sm); }
+.ds-admin input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus-visible, .ds-admin select:focus-visible, .ds-admin textarea:focus-visible {
+  outline: none; border-color: var(--ds-color-primary); box-shadow: 0 0 0 3px var(--ds-color-primary-soft); }
+.ds-admin [aria-invalid="true"], .ds-admin .ng-invalid.ng-touched:not(form):not(fieldset) { border-color: var(--ds-color-danger) !important; }
+.ds-admin input[type="checkbox"], .ds-admin input[type="radio"] { accent-color: var(--ds-color-primary); }
+.ds-admin .field-error { color: var(--ds-color-danger); font-size: var(--ds-text-xs); }
+
+/* Feedback */
+.ds-admin .alert { padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-sm); font-size: var(--ds-text-sm); }
+.ds-admin .alert-error, .ds-admin [role="alert"].alert { background: var(--ds-color-danger-bg); border-color: var(--ds-color-danger-border); color: var(--ds-color-danger); }
+.ds-admin .alert-info { background: var(--ds-color-info-bg); border-color: var(--ds-color-info-border); color: var(--ds-color-info); }
+.ds-admin .alert-success { background: var(--ds-color-success-bg); border-color: var(--ds-color-success-border); color: var(--ds-color-success); }
+.ds-admin .badge { padding: 2px var(--ds-space-2); border-radius: var(--ds-radius-pill); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold);
+  letter-spacing: .02em; text-transform: none; background: var(--ds-color-surface-muted); border-color: var(--ds-color-border); color: var(--ds-color-text); }
+.ds-admin .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+.ds-admin .badge-success, .ds-admin .badge-active, .ds-admin .badge-confirmed { background: var(--ds-color-success-bg); border-color: var(--ds-color-success-border); color: var(--ds-color-success); }
+.ds-admin .badge-warning, .ds-admin .badge-pending_payment { background: var(--ds-color-warning-bg); border-color: var(--ds-color-warning-border); color: var(--ds-color-warning); }
+.ds-admin .badge-danger, .ds-admin .badge-inactive, .ds-admin .badge-cancelled, .ds-admin .badge-expired { background: var(--ds-color-danger-bg); border-color: var(--ds-color-danger-border); color: var(--ds-color-danger); }
+
+/* Tables and lists */
+.ds-admin .table-wrap { border-color: var(--ds-color-border); border-radius: var(--ds-radius-md); background: var(--ds-color-surface); }
+.ds-admin .data-table { font-size: var(--ds-text-sm); }
+.ds-admin .data-table th { background: var(--ds-color-surface); color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: .02em; text-transform: none; }
+.ds-admin .data-table th, .ds-admin .data-table td { padding: var(--ds-space-3) var(--ds-space-4); border-bottom-color: var(--ds-color-border); }
+.ds-admin .data-table tbody tr { transition: background-color var(--ds-duration-fast) var(--ds-ease); }
+.ds-admin .data-table tbody tr:hover { background: var(--ds-color-surface-muted); }
+.ds-admin .data-table tbody tr:last-child td { border-bottom: 0; }
+.ds-admin .summary-list dt, .ds-admin .stat-card dt, .ds-admin .stat-card .stat-label { color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: .02em; text-transform: none; }
+.ds-admin .stat-card { border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); background: var(--ds-color-surface); }
+.ds-admin .stat-card dd, .ds-admin .stat-card .stat-value { font-family: var(--ds-font-display); font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); }
+.ds-admin .pager { color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); }
+.ds-admin .price { font-family: var(--ds-font-display); font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); font-size: var(--ds-text-lg); }
+@media (max-width: 720px) {
+  .ds-admin .data-table.stack td::before { color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); letter-spacing: 0; text-transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ds-admin .btn, .ds-admin .data-table tbody tr { transition: none; } }
+/* SUPER_ADMIN pages render inside SuperadminLayout's workspace: their `main.container` fills it instead of centring. */
+.ds-admin .sa-workspace main.container { width: 100%; max-width: 1240px; margin-inline: 0; }

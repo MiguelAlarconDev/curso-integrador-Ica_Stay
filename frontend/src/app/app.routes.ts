@@ -3,48 +3,57 @@ import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
-    path: 'superadmin/users/:id',
-    title: 'Detalle de usuario | Ica Stay',
+    // Frontend 3.0 (03.4): shared SUPER_ADMIN layout. URLs, titles, guards and role data of each page are unchanged.
+    path: 'superadmin',
     canActivate: [authGuard],
     data: { roles: ['SUPER_ADMIN'] },
-    loadComponent: () =>
-      import('./features/superadmin/user-detail').then((m) => m.SuperadminUserDetailPage),
-  },
-  {
-    path: 'superadmin/users',
-    title: 'Usuarios | Ica Stay',
-    canActivate: [authGuard],
-    data: { roles: ['SUPER_ADMIN'] },
-    loadComponent: () => import('./features/superadmin/users').then((m) => m.SuperadminUsers),
-  },
-  {
-    path: 'superadmin/hotels/new',
-    title: 'Registrar hotel | Ica Stay',
-    canActivate: [authGuard],
-    data: { roles: ['SUPER_ADMIN'] },
-    loadComponent: () => import('./features/superadmin/create-hotel').then((m) => m.CreateHotel),
-  },
-  {
-    path: 'superadmin/hotels/:id',
-    title: 'Detalle del hotel | Ica Stay',
-    canActivate: [authGuard],
-    data: { roles: ['SUPER_ADMIN'] },
-    loadComponent: () =>
-      import('./features/superadmin/hotel-detail').then((m) => m.SuperadminHotelDetailPage),
-  },
-  {
-    path: 'superadmin/hotels',
-    title: 'Hoteles de la plataforma | Ica Stay',
-    canActivate: [authGuard],
-    data: { roles: ['SUPER_ADMIN'] },
-    loadComponent: () => import('./features/superadmin/hotels').then((m) => m.SuperadminHotels),
-  },
-  {
-    path: 'superadmin/dashboard',
-    title: 'Dashboard | Ica Stay',
-    canActivate: [authGuard],
-    data: { roles: ['SUPER_ADMIN'] },
-    loadComponent: () => import('./features/superadmin/dashboard').then((m) => m.Dashboard),
+    loadComponent: () => import('./features/superadmin/superadmin-layout').then((m) => m.SuperadminLayout),
+    children: [
+      {
+        path: 'users/:id',
+        title: 'Detalle de usuario | Ica Stay',
+        canActivate: [authGuard],
+        data: { roles: ['SUPER_ADMIN'] },
+        loadComponent: () =>
+          import('./features/superadmin/user-detail').then((m) => m.SuperadminUserDetailPage),
+      },
+      {
+        path: 'users',
+        title: 'Usuarios | Ica Stay',
+        canActivate: [authGuard],
+        data: { roles: ['SUPER_ADMIN'] },
+        loadComponent: () => import('./features/superadmin/users').then((m) => m.SuperadminUsers),
+      },
+      {
+        path: 'hotels/new',
+        title: 'Registrar hotel | Ica Stay',
+        canActivate: [authGuard],
+        data: { roles: ['SUPER_ADMIN'] },
+        loadComponent: () => import('./features/superadmin/create-hotel').then((m) => m.CreateHotel),
+      },
+      {
+        path: 'hotels/:id',
+        title: 'Detalle del hotel | Ica Stay',
+        canActivate: [authGuard],
+        data: { roles: ['SUPER_ADMIN'] },
+        loadComponent: () =>
+          import('./features/superadmin/hotel-detail').then((m) => m.SuperadminHotelDetailPage),
+      },
+      {
+        path: 'hotels',
+        title: 'Hoteles de la plataforma | Ica Stay',
+        canActivate: [authGuard],
+        data: { roles: ['SUPER_ADMIN'] },
+        loadComponent: () => import('./features/superadmin/hotels').then((m) => m.SuperadminHotels),
+      },
+      {
+        path: 'dashboard',
+        title: 'Dashboard | Ica Stay',
+        canActivate: [authGuard],
+        data: { roles: ['SUPER_ADMIN'] },
+        loadComponent: () => import('./features/superadmin/dashboard').then((m) => m.Dashboard),
+      },
+    ],
   },
   {
     path: 'my-reservations',
@@ -100,5 +109,10 @@ export const routes: Routes = [
     pathMatch: 'full',
     title: 'Ica Stay | Encuentra dónde quedarte en Ica',
     loadComponent: () => import('./features/home/home').then((m) => m.Home),
+  },
+  {
+    path: '**',
+    title: 'Página no encontrada | Ica Stay',
+    loadComponent: () => import('./features/not-found/not-found').then((m) => m.NotFound),
   },
 ];

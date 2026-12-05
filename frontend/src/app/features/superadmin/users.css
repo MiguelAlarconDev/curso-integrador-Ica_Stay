@@ -1,26 +1,26 @@
 /* DS 3.0 pilot (Frontend 3.0 · 03.1): this listing uses --ds-* tokens and shared/ui primitives.
-   Scoped to .ds-page so the shared shell keeps its legacy look on the other SUPER_ADMIN screens. */
+   03.4: the whole SUPER_ADMIN layout now uses the admin surface (.ds-admin); these rules keep the pilot's table. */
 .ds-page { font-family: var(--ds-font-sans); color: var(--ds-color-text); }
-.ds-page h1 { font-family: var(--ds-font-display); font-size: var(--ds-text-display); font-weight: var(--ds-weight-bold); letter-spacing: -.02em; color: var(--ds-color-primary); }
+.ds-page h1 { font-family: var(--ds-font-display); font-weight: var(--ds-weight-bold); letter-spacing: -.02em; color: var(--ds-color-text); }
 .ds-page > p, .ds-page .note { color: var(--ds-color-text-muted); }
-.ds-page .eyebrow { color: var(--ds-color-accent-text); }
+.ds-page .eyebrow { color: var(--ds-color-text-muted); }
 .ds-page > .back { color: var(--ds-color-primary); }
 .ds-page > .back:focus-visible, .ds-page td a:focus-visible { outline: none; box-shadow: var(--ds-focus-ring); border-radius: var(--ds-radius-sm); }
-.ds-page form { border: 1px solid var(--ds-color-border); border-top: 3px solid var(--ds-color-accent); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-sm); gap: var(--ds-space-4); }
-.ds-page label { color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); letter-spacing: var(--ds-tracking-wide); }
-.ds-page input, .ds-page select { min-height: 44px; border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-md); font-family: inherit; }
+.ds-page form { border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); box-shadow: none; gap: var(--ds-space-4); }
+.ds-page label { color: var(--ds-color-text); font-size: var(--ds-text-sm); letter-spacing: 0; }
+.ds-page input, .ds-page select { min-height: 38px; border: 1px solid var(--ds-color-border-strong); border-radius: var(--ds-radius-sm); font-family: inherit; }
 .ds-page input:focus-visible, .ds-page select:focus-visible { outline: none; border-color: var(--ds-color-primary); box-shadow: var(--ds-focus-ring); }
 .ds-page .actions { gap: var(--ds-space-3); }
 .result-count { margin-block: var(--ds-space-6) var(--ds-space-3); font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); }
-.table-scroll { overflow-x: auto; margin-block: var(--ds-space-4); background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-sm); }
+.table-scroll { overflow-x: auto; margin-block: var(--ds-space-4); background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-md); }
 .table-scroll:focus-visible { outline: none; box-shadow: var(--ds-focus-ring); }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--ds-text-sm); }
-caption { text-align: left; font-weight: var(--ds-weight-semibold); padding: var(--ds-space-3) var(--ds-space-4); color: var(--ds-color-primary); }
+caption { text-align: left; font-weight: var(--ds-weight-semibold); padding: var(--ds-space-3) var(--ds-space-4); color: var(--ds-color-text); }
 th, td { padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-color-border); overflow-wrap: anywhere; vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
-th { background: var(--ds-color-surface-muted); color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-wide); text-transform: uppercase; }
+th { background: var(--ds-color-surface); color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); }
 tbody tr { transition: background-color var(--ds-duration-fast) var(--ds-ease); }
-tbody tr:hover { background: var(--ds-color-primary-soft); }
+tbody tr:hover { background: var(--ds-color-surface-muted); }
 td a { color: var(--ds-color-primary); font-weight: var(--ds-weight-semibold); text-decoration: underline; text-underline-offset: 3px; }
 .pagination { justify-content: center; gap: var(--ds-space-4); color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); }
 ds-state { margin-block: var(--ds-space-4); }

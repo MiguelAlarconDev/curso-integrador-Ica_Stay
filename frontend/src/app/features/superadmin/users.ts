@@ -3,8 +3,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, map, merge, of, Subject, switchMap, tap } from 'rxjs';
-import { SiteHeader } from '../../shared/site-header/site-header';
-import { SuperadminNav } from './superadmin-nav';
 import { AuthService } from '../../core/services/auth.service';
 import { SuperadminUserService } from '../../core/services/superadmin-user.service';
 import { SuperadminUserPage } from '../../core/models/superadmin-user';
@@ -12,7 +10,7 @@ import { LucideChevronLeft, LucideChevronRight, LucideRefreshCw, LucideSearch } 
 import { DsBadge, DsButton, DsState } from '../../shared/ui';
 
 @Component({
-  selector: 'app-superadmin-users', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule, DsButton, DsBadge, DsState, LucideSearch, LucideRefreshCw, LucideChevronLeft, LucideChevronRight],
+  selector: 'app-superadmin-users', imports: [RouterLink, ReactiveFormsModule, DsButton, DsBadge, DsState, LucideSearch, LucideRefreshCw, LucideChevronLeft, LucideChevronRight],
   templateUrl: './users.html', styleUrls: ['./superadmin-shell.css', './hotels.css', './users.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuperadminUsers implements OnInit {

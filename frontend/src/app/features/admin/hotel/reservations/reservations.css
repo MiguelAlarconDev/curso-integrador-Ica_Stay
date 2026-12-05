@@ -7,9 +7,9 @@ form.panel { margin-bottom: 1.75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1rem; }
 .btn { white-space: normal; }
 .count { font-weight: 600; color: var(--ica-green); margin-bottom: 1rem; }
-h2 { font-family: var(--font-display); font-size: 1.5rem; color: var(--ica-green); }
+h2 { font-family: var(--font-display); font-size: var(--ds-text-lg); color: var(--ds-color-text); }
 .detail { margin-top: 1.75rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem 1.5rem; }
-dt { color: var(--ica-muted); font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin-bottom: .3rem; }
+dt { color: var(--ica-muted); font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0; margin-bottom: .3rem; }
 dd { margin: 0; }
 @media (max-width: 700px) { .filters { grid-template-columns: minmax(0, 1fr); } }

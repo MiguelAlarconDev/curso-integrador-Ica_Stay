@@ -112,3 +112,54 @@
   inicial de 410.46 kB. **Riesgo de entorno:** con ~1 GB de memoria comprometible libre, algunas ejecuciones
   del build y de la suite fallaron por falta de memoria (OOM). El build pasó con
   `NODE_OPTIONS=--max-old-space-size=900`.
+
+## 03.4 — Administración, chatbot y cierre técnico
+- **Superficie admin (`src/styles/admin.css`, global y acotada a `.ds-admin`):** densidad al estilo
+  Linear (botones de 32–36 px, inputs de 38 px, tablas, badges con punto de estado, alertas y estados
+  vacíos con tokens DS). Dentro de `.ds-admin` los tokens `--ica-*`, `--font-*` y `--radius-*` se
+  reasignan a `--ds-*`, así que las hojas de componente heredadas adoptan la paleta DS sin reescribirse.
+  Las pantallas públicas no cambian.
+- **HOTEL_ADMIN:**
+  - Nueva barra lateral (marca, iconos Lucide y enlace activo suave) y cabecera compacta con avatar.
+  - El resumen usa iconos Lucide y sigue sin métricas, porque no existe un endpoint que las dé.
+  - Perfil, habitaciones, galerías y reservas adoptan la superficie admin. Se eliminaron bordes dorados
+    gruesos, etiquetas en mayúsculas y contornos dorados.
+- **SUPER_ADMIN:**
+  - Nuevo layout padre `SuperadminLayout` (ruta `superadmin` con hijas). Contiene la cabecera compartida
+    y `SuperadminNav`, ahora como barra lateral. URLs, títulos, `authGuard` y `data.roles` de cada hija no
+    cambian; el padre añade el mismo guard.
+  - Las páginas ya no repiten cabecera ni navegación.
+  - Dashboard en mosaico de métricas solo con los totales reales de la API.
+  - El piloto de usuarios (03.1) se alinea con la nueva escala.
+  - La edición de perfiles y contraseñas no se ha tocado.
+- **Chatbot (solo CSS):** estilo ChatGPT con identidad IcaStay.
+  - Las respuestas del asistente ocupan todo el ancho con avatar ✦ y el usuario tiene una burbuja suave.
+  - Composer elevado con botón circular; sugerencias y reintentos como chips.
+  - Cabecera clara, indicador de escritura en oasis.
+  - Plantilla, lógica, prompts, endpoints y capacidades: sin cambios.
+- **404:** ruta `**` con `NotFound` (cabecera pública, `main#contenido` con `aria-labelledby`, h1 «Página no
+  encontrada», salidas a `/` y `/hotels`). Las subrutas desconocidas de `/superadmin` también llegan aquí.
+- **Stub Lucide:** `npm run test:lucide` (`scripts/lucide-stub.test.mjs`) comprueba que cada icono que
+  importa la app existe en el paquete real y en el stub con su selector, y que el stub no declara iconos
+  inexistentes. Se probó el caso negativo con un icono mal escrito. Ejecutarlo junto a la suite.
+- **Vitest:** `vitest-base.config.mts` (por `runnerConfig`) limita la suite a 2 workers. Resultado: 525/525
+  sin `NODE_OPTIONS` en ~20–36 s, cuando antes había caídas por falta de memoria con un worker por núcleo.
+- **Fuentes WOFF2 (evaluadas, no implementadas):** Inter y Plus Jakarta Sans tienen licencia SIL OFL 1.1, que
+  permite alojarlas en el propio servidor si se incluye `OFL.txt`. Plan propuesto:
+  - subconjunto latino con los pesos 400/500/600/700 + 600/700 (unos 150–200 kB en total);
+  - `@font-face` con `font-display: swap` y precarga de Inter 400 y Jakarta 700;
+  - retirar el CDN de Google Fonts, lo que elimina una dependencia externa y su implicación de privacidad.
+
+  Requiere descargar los binarios de la fuente oficial, para lo que hace falta autorización.
+- **Tokens:** la consolidación global de `--ica-*` → `--ds-*` sigue aplazada, porque cambiaría el verde de
+  todas las pantallas públicas. Se aplica solo dentro de `.ds-admin`, que ya está rediseñado.
+- **Bundle:** inicial 419.58 kB (+9.1 kB, `admin.css` global; dentro del aviso de 500 kB, sin tocar
+  presupuestos). Chunks: detail 47.8, my-reservations 35.4, home 23.0, rooms 20.0, catalog 17.9 y users
+  16.2 kB. Ningún aviso de 4 kB.
+- **Deuda técnica restante:**
+  - 17 componentes reparten su CSS en 2–3 hojas por el presupuesto de 4 kB. Conviene consolidarlo en
+    parciales compartidos (`.ds-*`) o moverlo a clases globales DS.
+  - `admin.css` podría cargarse en diferido con el layout (ViewEncapsulation.None) para devolver ~9 kB al
+    bundle inicial.
+  - Siguen el CSS heredado de `styles.css` y los SVG inline del chat.
+  - Falta la revisión visual manual de las pantallas admin y del chat.

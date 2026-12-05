@@ -3,14 +3,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, distinctUntilChanged, map, merge, of, Subject, switchMap, tap } from 'rxjs';
-import { SiteHeader } from '../../shared/site-header/site-header';
-import { SuperadminNav } from './superadmin-nav';
 import { AuthService } from '../../core/services/auth.service';
 import { SuperadminHotelService } from '../../core/services/superadmin-hotel.service';
 import { SuperadminHotelPage } from '../../core/models/superadmin-hotel';
 
 @Component({
-  selector: 'app-superadmin-hotels', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule],
+  selector: 'app-superadmin-hotels', imports: [RouterLink, ReactiveFormsModule],
   templateUrl: './hotels.html', styleUrls: ['./superadmin-shell.css', './hotels.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuperadminHotels implements OnInit {

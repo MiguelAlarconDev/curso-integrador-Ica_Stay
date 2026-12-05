@@ -5,8 +5,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
-import { SiteHeader } from '../../shared/site-header/site-header';
-import { SuperadminNav } from './superadmin-nav';
 import { AuthService } from '../../core/services/auth.service';
 import { SuperadminHotelService } from '../../core/services/superadmin-hotel.service';
 
@@ -16,7 +14,7 @@ function passwordBytes(control: AbstractControl) {
 }
 
 @Component({
-  selector: 'app-create-hotel', imports: [SiteHeader, SuperadminNav, RouterLink, ReactiveFormsModule, PasswordToggle],
+  selector: 'app-create-hotel', imports: [RouterLink, ReactiveFormsModule, PasswordToggle],
   templateUrl: './create-hotel.html', styleUrls: ['./superadmin-shell.css', './create-hotel.css'], changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateHotel {

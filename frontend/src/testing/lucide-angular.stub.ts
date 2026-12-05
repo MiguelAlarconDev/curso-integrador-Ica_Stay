@@ -104,3 +104,18 @@ export class LucideReceipt extends IconStub {}
 
 @Component({ selector: 'svg[lucideUserPlus]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'UserPlus' } })
 export class LucideUserPlus extends IconStub {}
+
+@Component({ selector: 'svg[lucideLayoutDashboard]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'LayoutDashboard' } })
+export class LucideLayoutDashboard extends IconStub {}
+
+@Component({ selector: 'svg[lucideStore]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'Store' } })
+export class LucideStore extends IconStub {}
+
+@Component({ selector: 'svg[lucideHouse]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'House' } })
+export class LucideHouse extends IconStub {}
+
+@Component({ selector: 'svg[lucideSearchX]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'SearchX' } })
+export class LucideSearchX extends IconStub {}
+
+@Component({ selector: 'svg[lucideInfo]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'Info' } })
+export class LucideInfo extends IconStub {}

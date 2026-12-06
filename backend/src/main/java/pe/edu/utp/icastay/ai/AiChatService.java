@@ -110,6 +110,25 @@ public class AiChatService {
         }
     }
 
+    /**
+     * 04.4.4 Deterministic agent step outside a text turn (the «Reservar» button): runs on the same structured context
+     * of the signed conversation, with the same account guard as {@link #chat}, saves it afterwards and never calls the
+     * model. Not stored in the history: agent answers carry personal data.
+     */
+    public AiChatResponse agentStep(AiSessionService.Session session, AuthenticatedUser user,
+            java.util.function.BiFunction<AiReservationAgent.Actor, pe.edu.utp.icastay.ai.tools.AiToolSession, AiChatResponse> step) {
+        if (tools == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "El asistente no está disponible");
+        String owner = AnonymousOwnerReference.derive(session.secret());
+        String conversation = session.conversationId();
+        var toolSession = tools.newSession(contexts.find(owner, conversation));
+        var actor = new AiReservationAgent.Actor(user == null ? null : user.id(), user == null ? null : user.role(), owner, conversation);
+        if (toolSession.pendingAction() != null && (actor.userRef() == null || !actor.userRef().equals(toolSession.userRef()))) {
+            toolSession.applyPendingAction(null, null); // Reservation state never crosses accounts.
+        }
+        try { return step.apply(actor, toolSession); }
+        finally { contexts.save(owner, conversation, toolSession.context()); }
+    }
+
     private java.util.List<OllamaContextTurn> turns(AiSessionService.Session session) {
         var previous = history.findActive(session.conversationId(), session.secret(), 0, 5);
         if (!previous.available()) return java.util.List.of();

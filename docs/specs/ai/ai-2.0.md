@@ -617,3 +617,45 @@ Corrige los bloqueantes de la auditoría final (recuperación heurística sin pr
   TTL aceptados por el servidor y usados por la consulta. `ReservationAgentRulesTest` amplía los casos.
 - Pendiente de despliegue: aplicar V5 en producción (Flyway al arrancar) y crear en Atlas los índices de
   `AiAgentIndexes` antes de activar el flag.
+
+## 04.4.4 — Reserva interactiva desde tarjetas de disponibilidad
+
+Objetivo: reservar desde las tarjetas de disponibilidad del chat sin escribir otro mensaje, reutilizando la
+tarjeta de confirmación y la ejecución de 04.3/04.4.3. La reserva por lenguaje natural se mantiene igual.
+
+- **Datos reales:** `AiCatalogData.Room` incluye `id` (UUID de la habitación). El frontend lo acepta solo como
+  UUID y opcional (tarjetas antiguas siguen siendo válidas, pero sin botón).
+- **Botón «Reservar»:** por habitación, solo si la consulta tiene fechas y huéspedes, el hotel está
+  `AVAILABLE` y la habitación tiene `id`. Con sesión `USER` envía `hotelId`, `roomId`, `checkIn`, `checkOut` y
+  `guests` de la tarjeta; sin ella muestra «Inicia sesión para reservar» con `returnUrl` a la ficha del hotel y
+  la misma estancia (contrato `bookingReturn` existente). `HOTEL_ADMIN`/`SUPER_ADMIN` tampoco ven el botón.
+- **Endpoint nuevo (imprescindible: el contexto solo conoce ids verificados en la misma petición):**
+  `POST /api/v1/ai/actions/prepare`, JWT `USER` (SecurityConfig), cookie de sesión IA firmada y Origin
+  (`AiCookieCsrfFilter`), cuerpo estricto (`AiRoomSelection`: 5 campos, sin coerciones). Responde como un turno
+  de chat (`AiChatResponse`), `Cache-Control: no-store`, sin historial (datos personales).
+- **Flujo:** `AiChatService.agentStep` carga el contexto de la conversación con la misma protección entre
+  cuentas, ejecuta `AiReservationAgent.prepareFromCard` y guarda el contexto (un «sí» escrito después remite al
+  botón). Sin llamada al modelo (0 tokens de Groq). `AiToolSession.quoteCardRoom` comprueba que el hotel está
+  ACTIVE y cotiza con `calculate_price` filtrando las habitaciones disponibles del hotel por ese `id`: otra
+  habitación, una de otro hotel o una ocupada nunca se cotiza ni se sustituye. La tarjeta se construye con el
+  mismo código que `prepareBooking` (TTL 10 min, sustituye a la anterior, sin escritura).
+- **Disponibilidad obsoleta:** sin cotización, responde «ya no está disponible… o los datos vencieron», consulta
+  de nuevo la disponibilidad del hotel y devuelve tarjetas actualizadas (texto visible, no plegado) y enlace al
+  hotel. Hotel inactivo o fechas pasadas: mensaje sin tarjeta.
+- **Flag:** con `AI_RESERVATION_WRITES_ENABLED=false` el endpoint explica que aún no está habilitado y enlaza al
+  hotel, sin consultar el catálogo ni guardar acciones. Confirmar sigue exigiendo el botón de la tarjeta, la
+  revalidación de precio/disponibilidad y la clave persistente de 04.4.3.
+- **Clics duplicados:** mientras hay una respuesta pendiente todos los «Reservar» quedan deshabilitados
+  (`aria-busy` y «Preparando…» en el pulsado); el reintento repite la preparación, nunca envía texto al chat.
+- **Accesibilidad y diseño:** botones de 44 px con nombre accesible («Reservar habitación N en Hotel»), foco
+  visible, colores Frontend 3.0 (`--ica-green`, `--ica-gold`) y rejilla de habitaciones existente (responsive).
+- **Pruebas:** backend `AiCardBookingTest` (14: habitación exacta sin sustitución, sin modelo ni escrituras,
+  contexto compartido con el chat, confirmación con clave, sustitución de tarjetas, habitación ajena u ocupada,
+  fechas pasadas, hotel inactivo, roles, flag, cuerpo estricto, controlador y Origin) y 401 anónimo en
+  `AiChatEndpointTest`. Frontend `ai-chat-card-booking.spec.ts` (5: cuerpo con ids reales, una sola petición,
+  tarjeta de confirmación, obsolescencia, reintento, login con `returnUrl`, validación del `id`).
+- **Validación ejecutada (2026-12-06):** backend 617 pruebas, 0 fallos, 17 omitidas (MongoDB real sin
+  `ICASTAY_TEST_MONGODB_URI`); frontend 558 pruebas (1 fallo por tiempo en `my-reservations.spec.ts` con el
+  backend en paralelo; 25/25 en solitario); `ng build` correcto con el aviso de presupuesto inicial ya existente
+  (573,9 kB → 578,7 kB).
+- **Pendiente:** QA manual en navegador con el flag activo; no hay despliegue.

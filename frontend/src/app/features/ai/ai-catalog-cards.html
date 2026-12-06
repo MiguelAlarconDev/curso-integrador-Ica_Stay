@@ -20,6 +20,17 @@
           <h4>Habitación {{ room.number }}</h4>
           <p>Capacidad: {{ room.capacity }} personas</p>
           <p class="price">{{ room.pricePerNight }} {{ room.currency }} <span>/ noche</span></p>
+          @if (bookable(hotel, room)) {
+            @if (canBook()) {
+              <button type="button" class="reserve" [disabled]="busy()" [attr.aria-busy]="pendingRoom() === room.id"
+                [attr.aria-label]="'Reservar habitación ' + room.number + ' en ' + hotel.name" (click)="reserve(hotel, room)">
+                {{ pendingRoom() === room.id ? 'Preparando…' : 'Reservar' }}
+              </button>
+            } @else {
+              <a class="reserve-login" routerLink="/login" [queryParams]="loginQuery(hotel)"
+                [attr.aria-label]="'Inicia sesión como huésped para reservar la habitación ' + room.number + ' en ' + hotel.name">Inicia sesión para reservar</a>
+            }
+          }
         </div>
       } @empty {
         <p class="missing">{{ catalog().roomsRequested ? 'No se devolvieron habitaciones para esta consulta.' : 'Precio y capacidad no consultados.' }}</p>
@@ -28,5 +39,6 @@
       <a [routerLink]="['/hotels', hotel.id]" [attr.aria-label]="'Ver detalle de ' + hotel.name">Ver hotel <span aria-hidden="true">→</span></a>
     </article>
   }
-  <p class="snapshot">Hasta 3 hoteles y 3 habitaciones por hotel. Precios por noche; no son un total final ni una reserva.</p>
+  <p class="snapshot">Hasta 3 hoteles y 3 habitaciones por hotel. Precios por noche; no son un total final ni una reserva.
+    @if (catalog().checkIn) { «Reservar» prepara una confirmación con el total; nada se reserva hasta que la confirmes. }</p>
 </div>

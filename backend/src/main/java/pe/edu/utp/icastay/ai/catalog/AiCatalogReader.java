@@ -46,7 +46,7 @@ public class AiCatalogReader {
             var visible = rooms.availableLimited(hotel.id(), query.checkIn(), query.checkOut(), query.guests(), 3);
             if (visible.isEmpty()) continue;
             var roomCards = query.rooms() ? visible.get().stream().map(room -> new AiCatalogData.Room(
-                    safe(room.number(), 40), room.capacity(), room.pricePerNight().toPlainString(), room.currency())).toList()
+                    room.id(), safe(room.number(), 40), room.capacity(), room.pricePerNight().toPlainString(), room.currency())).toList()
                     : java.util.List.<AiCatalogData.Room>of();
             var availability = query.checkIn() == null ? AiCatalogData.Availability.UNKNOWN
                     : visible.get().isEmpty() ? AiCatalogData.Availability.UNAVAILABLE : AiCatalogData.Availability.AVAILABLE;

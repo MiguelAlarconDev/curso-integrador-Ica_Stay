@@ -118,6 +118,48 @@ public class AiReservationAgent {
         if (quote.isEmpty()) return new AiChatResponse(session.usedCatalog() ? session.verifiedSummary() : session.recoveryMessage(),
                 AiChatResponse.RESOLVER_SOURCE, session.catalog().orElse(null));
         var q = quote.get();
+        String budgetNote = session.budget() != null && !q.withinBudget()
+                ? " Ninguna habitación disponible entra en tu presupuesto; esta es la más económica." : "";
+        return bookingCard(actor, session, q, budgetNote);
+    }
+
+    /**
+     * 04.4.4 «Reservar» on an availability card: same card as {@link #prepareBooking}, for exactly the room the user
+     * pressed. Identifiers come from the card but are verified again (ACTIVE hotel, room available in that hotel for these
+     * dates and guests, current price). Deterministic: no model call. Nothing is written until the card is confirmed.
+     */
+    public AiChatResponse prepareFromCard(Actor actor, AiToolSession session, UUID hotelId, UUID roomId, String checkIn,
+            String checkOut, int guests) {
+        var gate = denied(actor);
+        if (gate.isPresent()) return gate.get();
+        if (!writesEnabled) return new AiChatResponse("La reserva desde el asistente aún no está habilitada. Puedes reservar desde la "
+                + "página del hotel con las mismas fechas y huéspedes.", AiChatResponse.RESOLVER_SOURCE, null, null, null,
+                List.of(AiAgentData.Link.hotel(hotelId.toString())));
+        boolean active;
+        try { active = session.quoteCardRoom(hotelId, roomId, checkIn, checkOut, guests); }
+        catch (RuntimeException unavailable) {
+            LOG.warn("AI_AGENT operation=PREPARE_FROM_CARD result=UNAVAILABLE");
+            return new AiChatResponse("No pude comprobar la habitación en este momento. No se realizó ningún cambio; inténtalo de nuevo.",
+                    AiChatResponse.RESOLVER_SOURCE);
+        }
+        if (!active) {
+            LOG.info("AI_AGENT operation=PREPARE_FROM_CARD result=INACTIVE");
+            return new AiChatResponse("Ese hotel ya no está disponible en el catálogo. Consulta otros alojamientos.",
+                    AiChatResponse.RESOLVER_SOURCE);
+        }
+        var quote = session.lastQuote().filter(q -> q.roomId().equals(roomId) && q.hotelId().equals(hotelId));
+        if (quote.isEmpty()) {
+            LOG.info("AI_AGENT operation=PREPARE_FROM_CARD result=STALE");
+            var catalog = session.catalog().orElse(null);
+            boolean others = catalog != null && catalog.hotels().stream().anyMatch(hotel -> !hotel.rooms().isEmpty());
+            return new AiChatResponse("Esa habitación ya no está disponible para esas fechas y huéspedes, o los datos de la tarjeta "
+                    + "vencieron. No se preparó ninguna reserva." + (others ? " Estas son las habitaciones disponibles ahora:" : ""),
+                    AiChatResponse.RESOLVER_SOURCE, catalog, null, null, List.of(AiAgentData.Link.hotel(hotelId.toString())));
+        }
+        return bookingCard(actor, session, quote.get(), "");
+    }
+
+    private AiChatResponse bookingCard(Actor actor, AiToolSession session, AiToolSession.VerifiedQuote q, String budgetNote) {
         var now = clock.instant();
         var action = new AiReservationAction(UUID.randomUUID().toString(), AiReservationAction.SCHEMA_VERSION, actor.owner(),
                 actor.conversationId(), actor.userRef(), AiReservationAction.Type.CREATE, AiReservationAction.Status.PENDING,
@@ -128,8 +170,6 @@ public class AiReservationAgent {
                 AiChatResponse.RESOLVER_SOURCE);
         session.applyPendingAction(action.id(), actor.userRef());
         session.ask(List.of("confirmation"));
-        String budgetNote = session.budget() != null && !q.withinBudget()
-                ? " Ninguna habitación disponible entra en tu presupuesto; esta es la más económica." : "";
         LOG.info("AI_AGENT operation=PREPARE_CREATE result=OK");
         return new AiChatResponse("Revisa los datos y pulsa **Confirmar reserva** para crearla." + budgetNote
                 + " Quedará pendiente de pago durante 15 minutos. Esta confirmación vence a las "

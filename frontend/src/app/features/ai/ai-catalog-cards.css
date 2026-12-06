@@ -20,3 +20,12 @@ a:hover span { transform: translateX(2px); }
 a span { display: inline-block; transition: transform .15s ease; }
 a:focus-visible { outline: 2px solid var(--ica-gold); outline-offset: 3px; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { a span { transition: none; } }
+.room-card { display: flex; flex-direction: column; }
+.reserve { margin-top: auto; min-height: 44px; width: 100%; border: 0; border-radius: 10px; background: var(--ica-green); color: var(--ica-white); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.room-card .price { margin-bottom: 8px; }
+.room-card .reserve-login { margin-top: auto; }
+.reserve:hover:not(:disabled) { background: color-mix(in srgb, var(--ica-green) 82%, #000); }
+.reserve:disabled { opacity: .6; cursor: not-allowed; }
+.reserve[aria-busy="true"] { cursor: progress; }
+.reserve:focus-visible { outline: 2px solid var(--ica-gold); outline-offset: 3px; }
+.reserve-login { font-size: .8rem; justify-content: center; }

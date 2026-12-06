@@ -70,6 +70,16 @@ class AiChatEndpointTest {
         verifyNoInteractions(tokens, users);
     }
 
+    /** 04.4.4: preparing a card from «Reservar» requires a USER JWT; anonymous requests never reach the agent. */
+    @Test
+    void anonymousCardPreparationIsUnauthorized() throws Exception {
+        mvc.perform(post("/api/v1/ai/actions/prepare").contentType(MediaType.APPLICATION_JSON).header("Origin", "http://localhost:4200")
+                        .content("{\"hotelId\":\"11111111-1111-4111-8111-111111111111\",\"roomId\":\"11111111-1111-4111-8111-111111111111\","
+                                + "\"checkIn\":\"2030-01-05\",\"checkOut\":\"2030-01-07\",\"guests\":2}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(ollama, tokens, users);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "null", "{}", "[]", "{", "{\"message\":null}",
             "{\"message\":\"\"}", "{\"message\":\"  \\n \\t\"}", "{\"message\":123}",

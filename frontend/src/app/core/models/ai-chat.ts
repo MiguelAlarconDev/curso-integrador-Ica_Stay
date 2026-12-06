@@ -31,7 +31,12 @@ export interface AiHotelCard {
   name: string;
   city: string;
   availability: 'UNKNOWN' | 'AVAILABLE' | 'UNAVAILABLE';
-  rooms: { number: string; capacity: number; pricePerNight: string; currency: string }[];
+  /** id: real room id (04.4.4), used only to ask the backend to prepare a confirmation card; it is verified again. */
+  rooms: { id?: string; number: string; capacity: number; pricePerNight: string; currency: string }[];
+}
+/** 04.4.4 Room pressed on an availability card. Names are for the local echo only; the backend uses the ids. */
+export interface AiRoomSelection {
+  hotelId: string; roomId: string; checkIn: string; checkOut: string; guests: number; hotelName: string; roomNumber: string;
 }
 
 export interface AiExchange {

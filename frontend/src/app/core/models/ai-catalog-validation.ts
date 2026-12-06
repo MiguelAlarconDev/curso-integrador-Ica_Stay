@@ -6,6 +6,8 @@ const text = (value: unknown, max: number): value is string => typeof value === 
 const date = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
 /** Optional malformed metadata falls back to answer text, never to guessed cards. */
 export function readAiCatalog(value: unknown): AiCatalog | undefined {
   if (!object(value) || !text(value['checkedAt'], 40) || !/^\d{4}-\d{2}-\d{2}T/.test(value['checkedAt'])
@@ -17,7 +19,7 @@ export function readAiCatalog(value: unknown): AiCatalog | undefined {
   if (dated && !value['roomsRequested']) return undefined;
   const ids = new Set<string>();
   for (const hotel of value['hotels']) {
-    if (!object(hotel) || !text(hotel['id'], 36) || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(hotel['id'])
+    if (!object(hotel) || !text(hotel['id'], 36) || !UUID.test(hotel['id'])
       || ids.has(hotel['id']) || !text(hotel['name'], 180) || !text(hotel['city'], 120)
       || !Array.isArray(hotel['rooms']) || hotel['rooms'].length > 3) return undefined;
     ids.add(hotel['id']);
@@ -26,7 +28,8 @@ export function readAiCatalog(value: unknown): AiCatalog | undefined {
       || (hotel['availability'] === 'UNAVAILABLE' && hotel['rooms'].length === 0))) return undefined;
     if (!value['roomsRequested'] && hotel['rooms'].length) return undefined;
     for (const room of hotel['rooms']) {
-      if (!object(room) || !text(room['number'], 40) || !Number.isInteger(room['capacity']) || Number(room['capacity']) < 1
+      if (!object(room) || (room['id'] !== undefined && !(typeof room['id'] === 'string' && UUID.test(room['id'])))
+        || !text(room['number'], 40) || !Number.isInteger(room['capacity']) || Number(room['capacity']) < 1
         || Number(room['capacity']) > 2147483647 || (dated && Number(room['capacity']) < Number(value['guests']))
         || !text(room['pricePerNight'], 13) || !/^\d{1,10}(?:\.\d{1,2})?$/.test(room['pricePerNight'])
         || Number(room['pricePerNight']) <= 0 || !text(room['currency'], 3) || !/^[A-Z]{3}$/.test(room['currency'])) return undefined;

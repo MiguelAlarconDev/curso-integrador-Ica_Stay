@@ -157,6 +157,33 @@ public final class AiToolSession {
     /** After quoting several hotels, no single hotel is chosen: the user picks one before booking. */
     public void clearSelection() { selectedHotel = null; quotedRoom = null; quotedRoomNumber = null; lastQuote = null; }
 
+    /**
+     * 04.4.4 «Reservar» on an availability card: quotes exactly that room, or nothing. The hotel must be ACTIVE now and
+     * calculate_price filters the hotel's rooms available for these dates and guests by the id, so a room of another
+     * hotel, an occupied or inactive room never yields a quote and no other room is substituted. When the room is no
+     * longer available, the hotel's current availability is queried so the user sees up-to-date cards. Returns false
+     * when the hotel is not active.
+     */
+    public boolean quoteCardRoom(UUID hotelId, UUID roomId, String in, String out, int guests) {
+        var hotel = tools.reader.hotel(hotelId);
+        if (hotel.isEmpty()) return false;
+        remember(hotel.get());
+        roomHotels.put(roomId, hotelId); // Claimed membership; proven only by the availability query below.
+        var args = new LinkedHashMap<String, Object>();
+        args.put("hotel_id", hotelId.toString());
+        args.put("room_id", roomId.toString());
+        args.put("check_in", in);
+        args.put("check_out", out);
+        args.put("guests", guests);
+        execute("calculate_price", tools.mapper.writeValueAsString(args));
+        if (lastQuote == null || !roomId.equals(lastQuote.roomId())) {
+            lastQuote = null;
+            args.remove("room_id");
+            execute("check_availability", tools.mapper.writeValueAsString(args));
+        }
+        return true;
+    }
+
     /** Hotels listed in this answer, or the previous listing when this turn listed none. */
     public List<AiConversationContext.Option> options() {
         if (overriddenOptions != null) return overriddenOptions;
@@ -519,7 +546,7 @@ public final class AiToolSession {
         var known = hotels.get(id);
         var state = availability != null ? availability : previous != null ? previous.availability() : AiCatalogData.Availability.UNKNOWN;
         var roomCards = rooms == null ? (previous == null ? List.<AiCatalogData.Room>of() : previous.rooms())
-                : rooms.stream().map(room -> new AiCatalogData.Room(safe(room.number(), 40), room.capacity(),
+                : rooms.stream().map(room -> new AiCatalogData.Room(room.id(), safe(room.number(), 40), room.capacity(),
                         room.pricePerNight().toPlainString(), room.currency())).toList();
         roomsShown |= withRooms;
         cards.put(id, new AiCatalogData.Hotel(id, known.name(), known.city(), state, roomCards));

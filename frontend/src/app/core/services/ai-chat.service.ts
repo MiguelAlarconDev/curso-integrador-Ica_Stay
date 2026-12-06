@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { catchError, map, of, throwError, timeout, TimeoutError } from 'rxjs';
 import { AI_API_BASE_URL } from '../api.config';
-import { AiChatResponse, AiConfirmResult, AiConversationPage } from '../models/ai-chat';
+import { AiChatResponse, AiConfirmResult, AiConversationPage, AiRoomSelection } from '../models/ai-chat';
 import { readAiCatalog } from '../models/ai-catalog-validation';
 import { readAiAction, readAiConfirmResult, readAiLinks, readAiReservations } from '../models/ai-agent-validation';
 import { AuthService } from './auth.service';
@@ -42,6 +42,27 @@ export class AiChatService {
           ? 'Tu sesión no permite confirmar esta acción. Inicia sesión con tu cuenta de huésped.'
           : status === 404 ? 'Esta confirmación ya no está disponible. Pide de nuevo la acción en el chat.'
           : 'No pudimos confirmar ahora. No se realizó ningún cambio; puedes reintentar.'));
+      }),
+    );
+  }
+
+  /**
+   * 04.4.4 «Reservar» on an availability card. The backend verifies hotel, room, dates, availability and price again and
+   * answers like a chat turn (normally with the confirmation card). Deterministic: no model call and nothing is written.
+   */
+  prepareRoom(selection: AiRoomSelection) {
+    const { hotelId, roomId, checkIn, checkOut, guests } = selection;
+    return this.http.post<AiChatResponse>(`${this.baseUrl.replace(/\/$/, '')}/api/v1/ai/actions/prepare`,
+      { hotelId, roomId, checkIn, checkOut, guests }, { withCredentials: true, headers: this.headers() }).pipe(
+      timeout(30_000),
+      map(readChat),
+      catchError((error: unknown) => {
+        const status = error instanceof HttpErrorResponse ? error.status : null;
+        return throwError(() => new Error(status === 401 || status === 403
+          ? 'Para reservar desde el asistente, inicia sesión con tu cuenta de huésped.'
+          : status === 404 ? 'Esta tarjeta ya no pertenece a la conversación actual. Consulta de nuevo la disponibilidad.'
+          : status === 0 ? 'No pudimos conectar con IcaStay. Revisa tu conexión y reintenta.'
+          : 'No pudimos preparar la reserva. No se realizó ningún cambio; puedes reintentar.'));
       }),
     );
   }
@@ -102,11 +123,7 @@ export class AiChatService {
     return this.http.post<AiChatResponse>(`${this.baseUrl.replace(/\/$/, '')}/api/v1/ai/chat`, { message },
       { withCredentials: true, headers: this.headers() }).pipe(
       timeout(70_000),
-      map(response => {
-        if (typeof response?.answer !== 'string' || !response.answer.trim()) throw new Error('Invalid response');
-        return { answer: response.answer.trim(), catalog: readAiCatalog(response.catalog), action: readAiAction(response.action),
-          reservations: readAiReservations(response.reservations), links: readAiLinks(response.links) };
-      }),
+      map(readChat),
       catchError((error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : null;
         const message = error instanceof TimeoutError || status === 504
@@ -119,6 +136,13 @@ export class AiChatService {
       }),
     );
   }
+}
+
+/** Chat-shaped answer (chat and card preparation): only validated metadata is kept. */
+function readChat(response: AiChatResponse): AiChatResponse {
+  if (typeof response?.answer !== 'string' || !response.answer.trim()) throw new Error('Invalid response');
+  return { answer: response.answer.trim(), catalog: readAiCatalog(response.catalog), action: readAiAction(response.action),
+    reservations: readAiReservations(response.reservations), links: readAiLinks(response.links) };
 }
 
 /** 429 honours the backend Retry-After (seconds) so the user is not invited to retry immediately. */

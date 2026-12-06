@@ -12,5 +12,6 @@ public record AiCatalogData(Instant checkedAt, String checkIn, String checkOut, 
     public record Hotel(UUID id, String name, String city, Availability availability, List<Room> rooms) {
         public Hotel { rooms = List.copyOf(rooms); }
     }
-    public record Room(String number, int capacity, String pricePerNight, String currency) {}
+    /** id: real room id, used by the «Reservar» button (04.4.4); the backend verifies it again before quoting. */
+    public record Room(UUID id, String number, int capacity, String pricePerNight, String currency) {}
 }

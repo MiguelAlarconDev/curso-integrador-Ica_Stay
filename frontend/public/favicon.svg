@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Ica Stay">
+  <title>Ica Stay</title>
+  <defs><clipPath id="tile"><rect width="32" height="32" rx="6"/></clipPath></defs>
+  <g clip-path="url(#tile)">
+    <rect width="32" height="32" fill="#234E42"/>
+    <circle cx="22" cy="9" r="4.5" fill="#D4A373"/>
+    <path d="M0 19Q9 11 19 17Q26 21 32 16V32H0Z" fill="#D4A373"/>
+    <path d="M0 26Q14 20 32 27V32H0Z" fill="#FAF7F2"/>
+  </g>
+</svg>

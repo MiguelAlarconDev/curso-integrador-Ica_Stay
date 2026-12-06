@@ -3,7 +3,8 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize, Subscription } from 'rxjs';
 import { AiChatService } from '../../core/services/ai-chat.service';
-import { AiActionCard, AiCatalog, AiLink, AiReservationItem } from '../../core/models/ai-chat';
+import { AiActionCard, AiCatalog, AiLink, AiReservationItem, AiRoomSelection } from '../../core/models/ai-chat';
+import { AuthService } from '../../core/services/auth.service';
 import { AiAgentCards } from './ai-agent-cards';
 import { AiCatalogCards } from './ai-catalog-cards';
 import { RichText } from '../../shared/rich-text/rich-text';
@@ -12,6 +13,10 @@ import { LucideMessageSquarePlus } from '@lucide/angular';
 interface ChatMessage {
   id: number; role: 'user' | 'assistant'; text: string; error?: string; catalog?: AiCatalog; historical?: boolean;
   action?: AiActionCard; reservations?: AiReservationItem[]; links?: AiLink[];
+  /** 04.4.4: a «Reservar» press, echoed locally; retrying it prepares the card again (never sent as chat text). */
+  selection?: AiRoomSelection;
+  /** Answer to a «Reservar» press: its text (for example, «ya no está disponible») stays visible above refreshed cards. */
+  notice?: boolean;
 }
 
 const MAX_LENGTH = 1000;
@@ -31,6 +36,7 @@ const FOLLOW_THRESHOLD = 80;
 export class AiChat implements AfterViewChecked, OnInit {
   private readonly service = inject(AiChatService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
   private readonly field = viewChild<ElementRef<HTMLTextAreaElement>>('field');
   private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
   private readonly history = viewChild<ElementRef<HTMLElement>>('history');
@@ -59,6 +65,10 @@ export class AiChat implements AfterViewChecked, OnInit {
   protected readonly resetting = signal(false);
   protected readonly resetError = signal('');
   protected readonly messages = signal<ChatMessage[]>([WELCOME]);
+  /** 04.4.4 Guest accounts can press «Reservar»; anyone else is offered the login. */
+  protected readonly canBook = computed(() => this.auth.hasRole('USER'));
+  /** Room whose confirmation card is being prepared. */
+  protected readonly pendingRoom = signal<string | null>(null);
   protected readonly message = new FormControl('', { nonNullable: true, validators: [
     Validators.maxLength(MAX_LENGTH), control => typeof control.value === 'string' && control.value.trim() ? null : { blank: true },
   ] });
@@ -121,6 +131,7 @@ export class AiChat implements AfterViewChecked, OnInit {
     const interrupted = this.loading();
     this.chatRequest?.unsubscribe();
     this.loading.set(false);
+    this.pendingRoom.set(null);
     this.historyLoading.set(false);
     this.resetting.set(true);
     this.resetError.set('');
@@ -253,23 +264,39 @@ export class AiChat implements AfterViewChecked, OnInit {
     this.announcement.set('Pregunta sugerida en el campo. Puedes adaptarla antes de enviarla.');
   }
 
+  /**
+   * 04.4.4 «Reservar» on an availability card: echoes the choice and asks the backend for the usual confirmation card
+   * (no text to type, no model call). One request at a time: while any answer is pending every button is disabled.
+   */
+  protected reserve(selection: AiRoomSelection): void {
+    if (this.loading() || this.resetting() || !this.canBook()) return;
+    this.started.set(true);
+    if (this.historyLoading()) this.historyRequest?.unsubscribe();
+    const message: ChatMessage = { id: this.nextId++, role: 'user', selection,
+      text: `Reservar la habitación ${selection.roomNumber} en ${selection.hotelName} (${selection.checkIn} → ${selection.checkOut}, ${selection.guests} ${selection.guests === 1 ? 'huésped' : 'huéspedes'}).` };
+    this.messages.update(messages => [...messages, message]);
+    this.request(message);
+  }
+
   private request(message: ChatMessage): void {
     const generation = this.generation;
     this.loading.set(true);
+    this.pendingRoom.set(message.selection?.roomId ?? null);
     this.focusTarget = 'field';
     this.messages.update(messages => messages.map(item => item.id === message.id ? { ...item, error: undefined } : item));
-    this.announcement.set('IcaStay AI está preparando una respuesta.');
+    this.announcement.set(message.selection ? 'Preparando la confirmación de la reserva.' : 'IcaStay AI está preparando una respuesta.');
     this.scrollPending = 'bottom';
     this.unseen.set(false);
-    this.chatRequest = this.service.chat(message.text).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
-      if (generation === this.generation) this.loading.set(false);
+    const call = message.selection ? this.service.prepareRoom(message.selection) : this.service.chat(message.text);
+    this.chatRequest = call.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      if (generation === this.generation) { this.loading.set(false); this.pendingRoom.set(null); }
     })).subscribe({
         next: response => {
           if (generation !== this.generation) return;
           const id = this.nextId++;
           this.messages.update(messages => messages.flatMap(item => item.id === message.id
             ? [item, { id, role: 'assistant' as const, text: response.answer, catalog: response.catalog,
-              action: response.action, reservations: response.reservations, links: response.links }] : [item]));
+              action: response.action, reservations: response.reservations, links: response.links, notice: !!message.selection }] : [item]));
           this.announcement.set(`IcaStay AI: ${response.answer}`);
           this.follow(id);
         },

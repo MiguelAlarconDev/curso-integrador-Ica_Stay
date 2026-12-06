@@ -46,6 +46,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/chat").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/conversations").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/actions/*/confirm").hasRole("USER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ai/actions/prepare").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/ai/conversations/current").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/hotels", "/api/v1/hotels/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()

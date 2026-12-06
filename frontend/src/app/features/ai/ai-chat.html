@@ -44,8 +44,10 @@
         <span class="message-author">{{ item.role === 'user' ? 'Tú' : 'IcaStay AI' }}</span>
         @if (item.historical) { <span class="chat-help saved-answer">Respuesta guardada: sus datos no se han vuelto a comprobar.</span> }
         @if (item.catalog; as catalog) {
-          <app-ai-catalog-cards [catalog]="catalog" />
-          <details><summary>Ver respuesta completa</summary><app-rich-text [text]="item.text" [extended]="true" /></details>
+          @if (item.notice) { <app-rich-text [text]="item.text" [extended]="true" /> }
+          <app-ai-catalog-cards [catalog]="catalog" [canBook]="canBook()" [busy]="loading() || resetting()"
+            [pendingRoom]="pendingRoom()" (book)="reserve($event)" />
+          @if (!item.notice) { <details><summary>Ver respuesta completa</summary><app-rich-text [text]="item.text" [extended]="true" /></details> }
         } @else if (item.role === 'assistant') { <app-rich-text [text]="item.text" [extended]="true" /> }
         @else { <p>{{ item.text }}</p> }
         @if (item.action || item.reservations || item.links?.length) {

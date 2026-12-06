@@ -30,7 +30,7 @@ class GroqHttpContractTest {
         server.start();
         try {
             var properties = new AiProperties(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                    "test-model", Duration.ofSeconds(2), Duration.ofSeconds(5), 42, 1);
+                    "test-model", Duration.ofSeconds(2), Duration.ofSeconds(5), 1024, 1);
             try (var http = new AiConfiguration().ollamaHttpClient(properties)) {
                 var client = new GroqClient(http, JsonMapper.builder().build(), properties, "test-key", "test-model", properties.baseUrl().resolve("/openai/v1/chat/completions"));
                 var failure = assertThrows(org.springframework.web.server.ResponseStatusException.class,
@@ -62,7 +62,7 @@ class GroqHttpContractTest {
         server.start();
         try {
             var properties = new AiProperties(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                    "test-model", Duration.ofSeconds(2), Duration.ofSeconds(5), 42, 1);
+                    "test-model", Duration.ofSeconds(2), Duration.ofSeconds(5), 1024, 1);
             var mapper = JsonMapper.builder().build();
             try (var http = new AiConfiguration().ollamaHttpClient(properties)) {
                 assertEquals(properties.connectTimeout(), http.connectTimeout().orElseThrow());
@@ -79,7 +79,7 @@ class GroqHttpContractTest {
             assertEquals("application/json", contentType.get());
             assertEquals("test-model", body.path("model").stringValue());
             assertFalse(body.path("stream").asBoolean(true));
-            assertEquals(42, body.path("max_completion_tokens").asInt());
+            assertEquals(1024, body.path("max_completion_tokens").asInt());
             assertEquals(4, body.path("messages").size());
             assertFalse(captured.get().contains("private"));
             assertEquals("Hola", body.path("messages").get(1).path("content").stringValue());

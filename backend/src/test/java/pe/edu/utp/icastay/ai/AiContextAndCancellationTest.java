@@ -47,7 +47,7 @@ class AiContextAndCancellationTest {
 
     @Test void budgetIncludesSystemAndCurrentMessageAndNeverSplitsPairs() {
         var messages = OllamaClient.contextMessages("a".repeat(1000), List.of(
-                new OllamaContextTurn("Pregunta", "b".repeat(9000)), new OllamaContextTurn("Pregunta", "c".repeat(9000))));
+                new OllamaContextTurn("Pregunta", "b".repeat(7000)), new OllamaContextTurn("Pregunta", "c".repeat(7000))));
         assertEquals(4, messages.size());
         assertTrue(messages.stream().mapToInt(m -> m.content().length()).sum() <= 12000);
         assertEquals(2, OllamaClient.contextMessages("Actual", List.of(new OllamaContextTurn("Pregunta", "x".repeat(16000)))).size());

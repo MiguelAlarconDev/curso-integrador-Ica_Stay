@@ -138,3 +138,95 @@ del endpoint anónimo y esta spec. No se cambió el contrato JSON ni la persiste
 Referencias: [historial](../../features/ai-history-persistence.md),
 [sesiones](../../features/ai-production-sessions.md), [Groq](../../features/ai-groq.md),
 [arquitectura](../../architecture/architecture.md), [decisiones](../../decisions/architecture-decisions.md).
+
+## 04.1 — Inteligencia conversacional, contexto y turismo
+
+**Estado:** en revisión. **Fecha:** 2026-12-06.
+
+Se reutiliza la auditoría 04.0. Alcance: orientación abierta de viajes, turismo,
+cultura, gastronomía, transporte e itinerarios, especializada en Ica; memoria de
+preferencias en la ventana existente; catálogo y tarjetas conservados; salida por
+defecto 1024 tokens configurable. Sin Tool Calling ni escritura de reservas.
+
+Criterios: consultas turísticas no interceptadas por palabras aisladas como precio,
+desayuno o personas; datos comerciales solo mediante catálogo; historial no confiable
+con cinco intercambios/12000 caracteres y TTL de 30 días. Conservar preferencias de
+preguntas de catálogo sin reenviar tarifas/disponibilidad antiguas al modelo.
+
+Envío permitido durante restauración: cancelar la lectura pendiente antes del POST,
+preservar mensajes ya visibles y diferir restauración restante hasta recarga, con
+aviso. No mezclar snapshots tardíos con mensajes nuevos ni deduplicar por texto.
+GET no debe emitir limpieza de cookies: una respuesta tardía podría borrar la
+sesión recién emitida por POST. Cookies inválidas siguen sin autorizar lecturas y
+POST las reemplaza normalmente. No cambia la firma, duración, CSRF ni CORS.
+
+### Implementación 04.1
+
+- AbstractAiClient: prompt turístico, respuestas concisas y naturales, correcciones
+  recientes prioritarias, referencias ambiguas aclaradas. Conocimiento general
+  separado de catálogo y de información cambiante; sin afirmaciones de tiempo real,
+  acciones ejecutadas ni promoción comercial obligatoria. Usuario/historial no pueden
+  sustituir instrucciones ni elevar permisos; no se envían credenciales al modelo.
+- AiCatalogQuery: intención hotelera explícita o abreviaturas existentes como
+  «Precios en Ica» conservan la consulta determinista. «Precio del transporte en Ica»,
+  «desayuno típico», «somos 3 personas» o «crea un itinerario» pasan al proveedor.
+  Peticiones explícitas de datos privados siguen sin consultar el catálogo.
+- AiChatService: conserva preguntas históricas de catálogo (fechas, huéspedes,
+  presupuesto y preferencias), reemplazando su respuesta por un marcador que exige
+  consulta nueva. No transmite tarifas/disponibilidad antiguas. Los turnos restantes
+  mantienen preguntas/respuestas y orden cronológico, dentro de la ventana existente.
+- Angular: bienvenida y sugerencias de itinerario/gastronomía junto al catálogo;
+  formulario habilitado durante GET, un único POST pendiente y reintento del mismo
+  mensaje. Se cancela GET antes de POST y se avisa de restauración pendiente; los
+  mensajes ya restaurados se conservan. No se deduplican mensajes legítimos por texto.
+- GET con cookie inválida conserva 200 vacío, pero ya no emite Set-Cookie de borrado.
+  Este ajuste sustituye el comportamiento descrito en 04.0 para evitar la carrera
+  GET/POST. No concede acceso a la sesión inválida ni altera documentos.
+
+### Tokens y límites
+
+application.yml y .env.example pasan de 256 a **1024 tokens de salida por defecto**,
+configurables mediante AI_MAX_TOKENS. Una variable existente con 256 sigue prevaleciendo;
+no se cambiaron entornos locales/remotos. GROQ_MODEL sigue obligatorio/configurable
+para Groq. No cambia proveedor, protocolo ni concurrencia.
+
+El techo predeterminado de salida es 4 veces el anterior, no implica consumir siempre
+1024 tokens. El prompt pide concisión. Entrada/contexto siguen limitados a 1000/12000
+caracteres y cinco intercambios; el prompt ampliado ocupa parte de ese presupuesto.
+Caracteres no equivalen a tokens. No se realizaron llamadas reales a Groq/Ollama ni
+se midió facturación/uso del proveedor: pruebas con mocks y servidor HTTP loopback.
+TTL de 30 días, esquema, índices y documentos existentes sin cambios.
+
+### Validación y límites 04.1
+
+- Frontend: `npm.cmd test -- --watch=false`: **535 aprobadas, 37 archivos**. Nuevas
+  regresiones de envío antes de historial, cancelación, doble submit y reintento sin
+  duplicar; restauración cronológica previa, tarjetas y aislamiento HTTP conservados.
+- Backend: `mvn.cmd -f backend/pom.xml "-Dtest=Ai*Test,Groq*Test,Ollama*Test" test`:
+  236 casos, 12 integraciones omitidas por falta de bases de prueba. La primera pasada
+  detectó un fixture Groq aún configurado con 42 frente a la expectativa 1024; se
+  corrigió el fixture y se repitió GroqHttpContractTest: 3/3 aprobadas. Se añadió luego
+  una regresión para «Precios de tours en Paracas» y se repitió la selección afectada.
+  `-Dtest=AiTourismConversationTest,AiCatalogToolTest,AiCatalogNaturalQueryTest,AiCatalogChatTest`:
+  **43/43 aprobadas**. Resultado acumulado sin contar repeticiones: **225 aprobadas,
+  12 omitidas**, ningún fallo pendiente. No se ejecutaron integraciones con bases reales.
+- Nuevas pruebas de enrutamiento turístico (diez preguntas), contexto de fechas,
+  huéspedes, presupuesto, preferencias/correcciones y omisión de precios antiguos.
+  Se ejecutan las regresiones existentes de roles de mensajes/injection, presupuesto
+  de contexto, privacidad, aislamiento entre visitantes, firma, CSRF/CORS, catálogo,
+  mapeo/TTL y contrato HTTP sin tools. Son pruebas deterministas del sistema, no una
+  evaluación de calidad semántica del modelo desplegado.
+- `npm.cmd run build`: correcto. `git diff --check`: sin errores de whitespace.
+
+Pendientes: evaluación conversacional con el GROQ_MODEL real; infraestructura remota
+de 04.0; consultas mixtas y referencias ambiguas pueden requerir reformulación. No hay
+un extractor estructurado de preferencias ni traducción automática de referencias
+como «el segundo hotel» a IDs: nunca se inventa una consulta verificada desde texto
+generado. La memoria puede perder detalles fuera de cinco turnos/12000 caracteres o
+ante indisponibilidad de Mongo; persiste el guardado posterior a flush de 04.0. Un
+prompt reduce riesgos pero no garantiza ausencia de alucinaciones o injection.
+Si se envía durante recuperación, el historial pendiente solo vuelve tras recargar;
+se conservan datos guardados y mensajes nuevos, sin mezcla de snapshots tardíos.
+
+No se instalaron dependencias ni se modificaron reservas/datos, proveedor, secretos,
+roles o configuración remota. Sin Tool Calling, commit, push ni deploy.

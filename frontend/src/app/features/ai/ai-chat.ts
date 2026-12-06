@@ -1,7 +1,7 @@
 import { AfterViewChecked, OnInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { AiChatService } from '../../core/services/ai-chat.service';
 import { AiCatalog } from '../../core/models/ai-chat';
 import { AiCatalogCards } from './ai-catalog-cards';
@@ -31,6 +31,7 @@ export class AiChat implements AfterViewChecked, OnInit {
   private resizePending = false;
   private following = true;
   private nextId = 1;
+  private historyRequest?: Subscription;
   protected readonly open = signal(false);
   protected readonly expanded = signal(false);
   protected readonly infoOpen = signal(false);
@@ -44,7 +45,7 @@ export class AiChat implements AfterViewChecked, OnInit {
   protected readonly started = signal(false);
   protected readonly announcement = signal('');
   protected readonly messages = signal<ChatMessage[]>([{
-    id: 0, role: 'assistant', text: '¡Hola! Soy IcaStay AI. Puedo consultar hoteles, habitaciones y precios del catálogo. Para comprobar disponibilidad necesito fechas y huéspedes. ¿En qué puedo ayudarte?',
+    id: 0, role: 'assistant', text: '¡Hola! Soy IcaStay AI. Te ayudo a planear tu viaje: destinos, gastronomía, transporte e itinerarios, con especial atención a Ica. También puedo consultar alojamientos del catálogo. ¿Qué te gustaría explorar?',
   }]);
   protected readonly message = new FormControl('', { nonNullable: true, validators: [
     Validators.maxLength(MAX_LENGTH), control => typeof control.value === 'string' && control.value.trim() ? null : { blank: true },
@@ -75,9 +76,10 @@ export class AiChat implements AfterViewChecked, OnInit {
     this.historyError.set('');
     if (this.open()) this.focusTarget = 'field';
     if (this.open()) this.announcement.set('Recuperando conversación.');
-    this.service.currentConversation().pipe(takeUntilDestroyed(this.destroyRef),
+    this.historyRequest = this.service.currentConversation().pipe(takeUntilDestroyed(this.destroyRef),
       finalize(() => this.historyLoading.set(false))).subscribe({
       next: page => {
+        if (this.started()) return;
         this.messages.update(messages => [messages[0], ...page.content.flatMap(item => [
           { id: this.nextId++, role: 'user' as const, text: item.question },
           { id: this.nextId++, role: 'assistant' as const, text: item.answer, historical: true },
@@ -168,11 +170,15 @@ export class AiChat implements AfterViewChecked, OnInit {
   }
 
   protected send(): void {
-    if (this.loading() || this.historyLoading()) return;
+    if (this.loading()) return;
     this.message.markAsTouched();
     if (this.message.invalid) { this.attempted.set(true); return; }
     this.attempted.set(false);
     this.started.set(true);
+    if (this.historyLoading()) {
+      this.historyRequest?.unsubscribe();
+      this.historyError.set('La recuperación anterior quedó pendiente para que puedas continuar. Tus conversaciones guardadas se conservan.');
+    }
     const message: ChatMessage = { id: this.nextId++, role: 'user', text: this.message.value.trim() };
     this.messages.update(messages => [...messages, message]);
     this.message.reset();
@@ -181,19 +187,17 @@ export class AiChat implements AfterViewChecked, OnInit {
   }
 
   protected retry(message: ChatMessage): void {
-    if (!this.loading() && !this.historyLoading() && message.error) this.request(message);
+    if (!this.loading() && message.error) this.request(message);
   }
 
-  protected suggest(kind: 'hotels' | 'prices' | 'availability'): void {
-    if (this.loading() || this.historyLoading()) return;
-    const arrival = new Date(); arrival.setUTCDate(arrival.getUTCDate() + 7);
-    const departure = new Date(arrival); departure.setUTCDate(departure.getUTCDate() + 2);
+  protected suggest(kind: 'hotels' | 'itinerary' | 'food'): void {
+    if (this.loading()) return;
     this.message.setValue(kind === 'hotels' ? '¿Qué hoteles hay disponibles en Ica?'
-      : kind === 'prices' ? 'Muéstrame habitaciones y precios en Ica'
-      : `Habitaciones en Ica del ${arrival.toISOString().slice(0, 10)} al ${departure.toISOString().slice(0, 10)} para 2 huéspedes`);
+      : kind === 'itinerary' ? 'Ayúdame a planear un itinerario de dos días en Ica'
+      : '¿Qué platos típicos puedo probar en Ica?');
     this.focusTarget = 'field';
     this.resizePending = true;
-    this.announcement.set('Pregunta sugerida en el campo. Revisa la ciudad, fechas y huéspedes antes de enviarla.');
+    this.announcement.set('Pregunta sugerida en el campo. Puedes adaptarla antes de enviarla.');
   }
 
   private request(message: ChatMessage): void {

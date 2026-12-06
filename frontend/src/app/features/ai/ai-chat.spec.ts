@@ -74,8 +74,8 @@ describe('AiChat', () => {
     const { toggle, page, fixture, submit, http } = setup(); toggle();
     const buttons = page.querySelectorAll<HTMLButtonElement>('.suggestions button');
     buttons[0].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toContain('hoteles');
-    buttons[1].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toContain('precios');
-    buttons[2].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toMatch(/del \d{4}-\d{2}-\d{2} al \d{4}-\d{2}-\d{2} para 2 huéspedes/);
+    buttons[1].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toContain('itinerario');
+    buttons[2].click(); fixture.detectChanges(); expect(page.querySelector('textarea')!.value).toContain('platos típicos');
     expect(document.activeElement).toBe(page.querySelector('textarea')); http.expectNone(api);
     submit(); expect(page.querySelector('.suggestions')).toBeNull();
     http.expectOne(api).flush({ answer: 'Respuesta' }); fixture.detectChanges();
@@ -83,7 +83,7 @@ describe('AiChat', () => {
   });
 
   it('restores history on each mount chronologically with a single welcome and no refresh after sends', () => {
-    const state = setup(false); state.toggle(); state.fill('Nueva'); state.submit();
+    const state = setup(false); state.toggle(); state.fill('Nueva');
     state.http.expectNone(api);
     expect(state.page.querySelector('.history-loading')).not.toBeNull();
     const history = state.http.expectOne(historyApi);
@@ -113,6 +113,35 @@ describe('AiChat', () => {
     expect(page.querySelectorAll('.message').length).toBe(1);
     fill('Hola'); submit(); http.expectOne(api).flush({ answer: 'Hola' }); fixture.detectChanges();
     expect(page.querySelectorAll('.message').length).toBe(3);
+  });
+
+  it('sends before history arrives, cancels its snapshot and never duplicates a live message', () => {
+    const { page, toggle, fill, submit, http, fixture } = setup(false); toggle();
+    const pending = http.expectOne(historyApi);
+    expect(page.querySelector('textarea')!.readOnly).toBe(false);
+    expect(page.querySelector<HTMLButtonElement>('.send-chat')!.disabled).toBe(false);
+    fill('Quiero un itinerario'); submit(); submit();
+    expect(pending.cancelled).toBe(true);
+    const request = http.expectOne(api);
+    request.flush({ answer: 'Podemos empezar por Ica.' }); fixture.detectChanges();
+    expect(page.querySelectorAll('.user-message').length).toBe(1);
+    expect(page.querySelectorAll('.assistant-message').length).toBe(2);
+    expect(page.querySelector('.history-loading')).toBeNull();
+    expect(page.querySelector('.history-error')!.textContent).toContain('guardadas se conservan');
+    expect(page.querySelector('.retry-history')).toBeNull();
+    http.expectNone(historyApi);
+  });
+
+  it('retains a failed live message and retries once after cancelling restoration', () => {
+    const { toggle, fill, submit, http, fixture, page } = setup(false); toggle();
+    const pending = http.expectOne(historyApi);
+    fill('Gastronomía de Ica'); submit();
+    http.expectOne(api).flush({}, { status: 503, statusText: 'Unavailable' }); fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('.message-error .retry-chat')!.click(); fixture.detectChanges();
+    http.expectOne(api).flush({ answer: 'Puedes explorar los platos locales.' }); fixture.detectChanges();
+    expect(pending.cancelled).toBe(true);
+    expect(page.querySelectorAll('.user-message').length).toBe(1);
+    expect(page.querySelectorAll('.assistant-message').length).toBe(2);
   });
 
   it.each([0, 503, 401, 403])('allows retrying history failure %s without duplicating it', status => {

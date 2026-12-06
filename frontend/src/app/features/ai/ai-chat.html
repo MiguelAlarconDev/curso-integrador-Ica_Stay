@@ -54,8 +54,8 @@
       <div class="suggestions" role="group" aria-labelledby="icastay-ai-suggest">
         <span class="chat-help" id="icastay-ai-suggest">Prueba con una consulta y revísala antes de enviar:</span>
         <button type="button" class="suggestion" [disabled]="loading() || historyLoading()" (click)="suggest('hotels')">Hoteles en Ica</button>
-        <button type="button" class="suggestion" [disabled]="loading() || historyLoading()" (click)="suggest('prices')">Habitaciones y precios</button>
-        <button type="button" class="suggestion" [disabled]="loading() || historyLoading()" (click)="suggest('availability')">Consultar fechas</button>
+        <button type="button" class="suggestion" [disabled]="loading()" (click)="suggest('itinerary')">Dos días en Ica</button>
+        <button type="button" class="suggestion" [disabled]="loading()" (click)="suggest('food')">Gastronomía local</button>
       </div>
     }
   </div>
@@ -65,10 +65,10 @@
   <form (submit)="$event.preventDefault(); send()" class="chat-form">
     <label for="icastay-ai-message" class="sr-only">Tu pregunta</label>
     <div class="composer" [class.invalid]="showValidation()">
-      <textarea #field id="icastay-ai-message" rows="1" [formControl]="message" [readOnly]="loading() || historyLoading()"
+      <textarea #field id="icastay-ai-message" rows="1" [formControl]="message" [readOnly]="loading()"
         (keydown)="onKeydown($event)" (input)="onInput()" aria-describedby="icastay-ai-help icastay-ai-validation"
         [attr.aria-invalid]="showValidation()" placeholder="Escribe tu pregunta…"></textarea>
-      <button type="submit" class="send-chat" [disabled]="loading() || historyLoading()"
+      <button type="submit" class="send-chat" [disabled]="loading()"
         [attr.aria-label]="loading() ? 'Esperando respuesta' : 'Enviar pregunta'" [title]="loading() ? 'Esperando respuesta' : 'Enviar'">
         @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
         @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg> }

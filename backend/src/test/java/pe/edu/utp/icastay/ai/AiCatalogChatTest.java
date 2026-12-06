@@ -36,9 +36,14 @@ class AiCatalogChatTest {
                 java.time.Instant.now(), java.time.Instant.now().plusSeconds(60));
         when(history.findActive(anyString(), anyString(), eq(0), eq(5))).thenReturn(
                 new AiHistoryService.HistoryPage(true, java.util.List.of(old), 0, 5, false));
-        when(ollama.chat("Hola")).thenReturn("Hola");
+        when(ollama.chat(eq("Hola"), anyList())).thenReturn("Hola");
         var service = new AiChatService(ollama, history, catalog);
         assertEquals("Hola", service.chat(new AiChatRequest("Hola"), session).answer());
-        verify(ollama).chat("Hola"); verify(ollama, never()).chat(anyString(), anyList());
+        var turns = org.mockito.ArgumentCaptor.forClass(java.util.List.class);
+        verify(ollama).chat(eq("Hola"), turns.capture());
+        var turn = (OllamaContextTurn) turns.getValue().getFirst();
+        assertEquals("Precios en Ica", turn.question());
+        assertFalse(turn.answer().contains("100 PEN"));
+        assertTrue(turn.answer().contains("consulta nueva"));
     }
 }

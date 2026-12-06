@@ -13,6 +13,11 @@ public record AiCatalogQuery(String city, String name, boolean rooms, String che
 
     public static Optional<Plan> parse(String message) {
         String text = Normalizer.normalize(message, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        boolean lodging = Pattern.compile("\\b(hotel(?:es)?|habitacion(?:es)?|alojamientos?|catalogo)\\b").matcher(text).find();
+        boolean catalogShorthand = Pattern.compile("\\b(precios?|tarifas?|disponibilidad)\\s+en\\s+\\p{L}").matcher(text).find();
+        // A budget, guest count, breakfast or city alone is conversational context, not a catalog command.
+        boolean privateAccess = Pattern.compile("\\b(sql|password|contrasena|usuarios?|administrador)\\b").matcher(text).find();
+        if (!lodging && !catalogShorthand && !privateAccess) return Optional.empty();
         if (Pattern.compile("\\b(reserva|reservar|reserven|pago|pagar|usuarios?|administrador|sql|password|contrasena|elimina|modifica|crea)\\b")
                 .matcher(text).find()) return Optional.of(new Plan(Optional.empty(), "Solo consulto datos públicos de alojamientos. No accedo a datos privados ni realizo cambios. " + HELP));
         if (Pattern.compile("\\b(politica|politicas|mascotas|desayuno|cancelacion|wifi|piscina)\\b").matcher(text).find())

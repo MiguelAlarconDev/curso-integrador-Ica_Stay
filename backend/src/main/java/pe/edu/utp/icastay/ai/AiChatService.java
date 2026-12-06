@@ -30,9 +30,11 @@ public class AiChatService {
         if (verified.isPresent()) return verified.get();
         var previous = history.findActive(session.conversationId(), session.secret(), 0, 5);
         var turns = previous.available() ? previous.content().stream()
-                .filter(item -> !"icastay-public-catalog-v1".equals(item.model()))
                 .filter(item -> AiHistoryPrivacy.mayStore(item.question(), item.answer()))
-                .map(item -> new OllamaContextTurn(item.question(), item.answer())).toList() : java.util.List.<OllamaContextTurn>of();
+                .map(item -> new OllamaContextTurn(item.question(),
+                        "icastay-public-catalog-v1".equals(item.model())
+                                ? "Consulta anterior al catálogo; datos comerciales omitidos. Requieren una consulta nueva."
+                                : item.answer())).toList() : java.util.List.<OllamaContextTurn>of();
         checkInterrupted();
         String message = request.message().strip();
         var answer = new AiChatResponse(turns.isEmpty() ? provider.chat(message) : provider.chat(message, turns));

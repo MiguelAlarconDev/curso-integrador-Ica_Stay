@@ -119,7 +119,7 @@ class AiAnonymousConversationTest {
         var parts = valid.getValue().split("\\."); parts[1] = sessions.create().secret();
         var altered = new Cookie(AiSessionService.COOKIE_NAME, String.join(".", parts));
         mvc.perform(get("/api/v1/ai/conversations/current").cookie(altered)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").isEmpty()).andExpect(header().exists("Set-Cookie"));
+                .andExpect(jsonPath("$.content").isEmpty()).andExpect(header().doesNotExist("Set-Cookie"));
         var fresh = cookie(chat(altered, "Nueva pregunta"));
         assertFalse(sessions.decode(valid.getValue()).orElseThrow().conversationId()
                 .equals(sessions.decode(fresh.getValue()).orElseThrow().conversationId()));

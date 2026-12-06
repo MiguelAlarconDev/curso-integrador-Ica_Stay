@@ -51,7 +51,7 @@ public class AiChatController {
         response.setHeader("Cache-Control", "no-store");
         var session = sessions.read(request);
         if (session.isEmpty()) {
-            if (request.getCookies() != null) response.addHeader("Set-Cookie", sessions.clearCookie());
+            // A concurrent POST can issue a fresh session. A late GET must never clear it.
             return new AiConversationPage(null, java.util.List.of(), page, size, false);
         }
         var historyPage = history.findActive(session.get().conversationId(), session.get().secret(), page, size);

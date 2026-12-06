@@ -9,7 +9,10 @@ public record AiCatalogQuery(String city, String name, boolean rooms, String che
     static final String HELP = "Indica la ciudad (por ejemplo: en Ica) o el nombre completo del hotel. "
             + "Para disponibilidad indica entrada y salida AAAA-MM-DD y número de huéspedes, "
             + "por ejemplo: habitaciones en Ica del 2030-01-02 al 2030-01-04 para 2 huéspedes.";
-    public record Plan(Optional<AiCatalogQuery> query, String clarification) {}
+    /** missingData: only incomplete search criteria, never a refusal; a tool-capable model may resolve it instead. */
+    public record Plan(Optional<AiCatalogQuery> query, String clarification, boolean missingData) {
+        public Plan(Optional<AiCatalogQuery> query, String clarification) { this(query, clarification, false); }
+    }
 
     public static Optional<Plan> parse(String message) {
         String text = Normalizer.normalize(message, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
@@ -35,7 +38,7 @@ public record AiCatalogQuery(String city, String name, boolean rooms, String che
         }
         var cityMatch = Pattern.compile("(?iu)(?:\\ben\\s+(?:(?:la\\s+)?ciudad\\s+de\\s+)?|\\bciudad\\s*[:=]\\s*)([\\p{L} ]{1,120}?)(?=\\s+(?:para|del|desde|con|entre|el|hotel|habitaciones|capacidad)\\b|[?.,;!\\n]|$)").matcher(locationText);
         String city = cityMatch.find() ? cityMatch.group(1).strip() : null;
-        if (city == null && name == null) return Optional.of(new Plan(Optional.empty(), HELP));
+        if (city == null && name == null) return Optional.of(new Plan(Optional.empty(), HELP, true));
         var dates = Pattern.compile("\\b[0-9]{4}-[0-9]{2}-[0-9]{2}\\b").matcher(text).results().map(r -> r.group()).toList();
         var guestCounts = Pattern.compile("(?<![\\w.-])(-?[0-9]+(?:[.,][0-9]+)?)\\s*(?:huesped(?:es)?|personas?|adultos?)\\b")
                 .matcher(text).results().map(r -> r.group(1)).toList();
@@ -45,7 +48,7 @@ public record AiCatalogQuery(String city, String name, boolean rooms, String che
                 || Pattern.compile("\\b(disponibilidad|hoy|manana|fechas|entrada|salida)\\b").matcher(text).find();
         if (availability && (dates.size() != 2 || guests == null || guests < 1 || guests > pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS))
             return Optional.of(new Plan(Optional.empty(), "Para comprobar disponibilidad faltan o no son válidas las fechas/huéspedes: "
-                    + "indica entrada y salida AAAA-MM-DD y entre 1 y " + pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS + " huéspedes por reserva."));
+                    + "indica entrada y salida AAAA-MM-DD y entre 1 y " + pe.edu.utp.icastay.reservation.ReservationLimits.MAX_GUESTS + " huéspedes por reserva.", true));
         boolean rooms = availability || Pattern.compile("habitacion|precio|tarifa|capacidad").matcher(text).find();
         return Optional.of(new Plan(Optional.of(new AiCatalogQuery(city, name, rooms,
                 availability ? dates.get(0) : null, availability ? dates.get(1) : null, guests)), null));

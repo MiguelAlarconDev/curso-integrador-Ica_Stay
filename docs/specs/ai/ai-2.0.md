@@ -344,3 +344,70 @@ y las integraciones con Atlas siguen pendientes; persisten los límites de 04.0/
 
 Sin instalación de dependencias, migraciones, modificación de conversaciones o
 reservas, cambios de modelo en Render, commit, push ni deploy.
+
+## 04.2 — Tool Calling nativo (Groq)
+
+**Estado:** en revisión. **Fecha:** 2026-12-06. Se reutilizan auditorías 04.0–04.1.4.
+
+Alcance: Tool Calling OpenAI-compatible de Groq (`tools`, `tool_choice`, mensajes `tool`)
+con cinco herramientas de solo lectura: `search_hotels`, `get_hotel_details`,
+`get_room_types`, `check_availability`, `calculate_price`. Sin reservas, escritura, SQL
+del modelo, dependencias, servicios, API keys ni cambio de proveedor. Ollama no usa tools.
+
+### Implementación 04.2
+
+- `AiChatService`: con proveedor compatible, las consultas completas y los rechazos
+  (reservas, datos privados, políticas) siguen en el catálogo determinista; solo las
+  consultas incompletas (sin ciudad, fechas relativas, huéspedes/presupuesto) o no
+  hoteleras van al bucle. Sin tools se conserva el comportamiento 04.1.
+- `GroqClient.chatWithTools`: máximo 4 rondas, 3 llamadas por ronda, 6 ejecuciones,
+  un permiso de concurrencia y plazo total comprobado entre rondas. La última ronda
+  envía `tool_choice=none`; si el modelo insiste: 502. IDs de llamada validados.
+  HTTP 400 en la primera ronda (modelo sin soporte o `tool_use_failed`) degrada una sola
+  vez a respuesta sin tools y registra `AI_TOOLS result=PROVIDER_REJECTED`.
+- Prompt de tools: sustituye solo las reglas de catálogo; incluye fecha de Perú para
+  fechas relativas, pide solo datos faltantes, lista hoteles sin exigir ciudad y trata
+  resultados como datos. Conserva RAG, seguridad, historial (5 turnos/12000) y Markdown.
+- `ai.tools`: `AiCatalogTools` (allowlist y esquemas), `AiToolReader` (transacciones
+  readOnly con timeouts, reutiliza `HotelService`/`RoomService` y sus reglas) y
+  `AiToolSession` (validación y estado por petición). Argumentos JSON ≤1000 caracteres,
+  sin propiedades extra, tipos/rangos, fechas ISO futuras, ≤30 noches, ≤730 días,
+  1–`MAX_GUESTS` huéspedes. `hotel_id`/`room_id` solo si una herramienta los devolvió en
+  esta petición. Herramientas desconocidas no se ejecutan. Errores saneados con campos
+  `missing`. Resultados ≤3000 caracteres y ≤9000 en total. Log `AI_TOOL` sin argumentos.
+- `calculate_price`: revalida disponibilidad y calcula precio por noche × noches, igual
+  que `ReservationService`; no crea reservas.
+- Tarjetas: construidas solo con resultados de herramientas (máx. 5). Guardia final: si la
+  respuesta contiene importes o UUID no devueltos por herramientas, se sustituye por un
+  resumen determinista verificado. Fuente `icastay-tools-v1`: el historial no reenvía sus
+  precios al modelo.
+- Configuración: `AI_TOOLS_ENABLED` (por defecto `true`, solo Groq); `AI_CONFIG` informa `tools`.
+
+### Compatibilidad del modelo
+
+GROQ_MODEL sigue configurable y no está definido localmente; no se accedió a Render ni
+se llamó a Groq real. Groq documenta tool use en modelos como `llama-3.3-70b-versatile`,
+`llama-3.1-8b-instant` y `openai/gpt-oss-*`; debe verificarse el modelo desplegado. Con un
+modelo incompatible se degrada a respuesta sin tools o puede desactivarse con
+`AI_TOOLS_ENABLED=false`.
+
+### Validación 04.2
+
+- `mvn.cmd -f backend/pom.xml "-Dtest=AiToolSessionTest,GroqToolCallingTest,AiToolRoutingTest,TourismKnowledgeTest,Ai*Test,Groq*Test,Ollama*Test" test`:
+  **267 ejecutadas, 0 fallos, 12 integraciones omitidas**. Primera pasada: una aserción de
+  escala BigDecimal en la prueba y contexto de prueba sin `AiCatalogTools` (se hizo opcional
+  mediante `ObjectProvider`); ambos corregidos y repetidos.
+- Nuevas: listado sin ciudad, disponibilidad/precio con IDs verificados, IDs inventados,
+  argumentos inválidos (JSON, extras, tipos, fechas, noches, huéspedes), datos faltantes,
+  herramienta desconocida, límite de llamadas y rondas, errores de servicio saneados,
+  importes inventados, contexto/historial en el payload, 400/429, IDs de llamada inválidos,
+  privacidad previa al proveedor y enrutamiento catálogo/tools.
+
+### Riesgos y pendientes 04.2
+
+Evaluar con el GROQ_MODEL real (selección de herramientas, fechas relativas, latencia y
+tokens: cada ronda reenvía el contexto). La guardia de importes es léxica y puede
+reemplazar respuestas legítimas que mezclen turismo y catálogo. Fecha de entrada validada
+en UTC como `RoomService`: tras las 19:00 de Perú «hoy» puede rechazarse. Las referencias
+entre turnos requieren nueva búsqueda porque los IDs no persisten. Sin pruebas con
+PostgreSQL real, frontend sin cambios, sin commit, push ni deploy.

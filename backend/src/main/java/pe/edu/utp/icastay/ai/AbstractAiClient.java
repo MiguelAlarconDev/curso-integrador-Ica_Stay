@@ -62,40 +62,45 @@ abstract class AbstractAiClient implements AiProvider {
     }
 
     public String chat(String message, List<OllamaContextTurn> newestFirst) {
+        return withCapacity(() -> answer(generate(request(message, newestFirst))));
+    }
+
+    /** One user request holds one capacity slot, including every tool round. */
+    protected final <T> T withCapacity(java.util.function.Supplier<T> work) {
         if (!capacity.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "El asistente está ocupado. Inténtalo más tarde");
         }
+        try { return work.get(); } finally { capacity.release(); }
+    }
+
+    /** Sends one provider call, maps transport/HTTP failures and logs sanitized telemetry. */
+    protected final tools.jackson.databind.JsonNode generate(HttpRequest request) {
         long started = System.nanoTime();
         int status = 0;
         String finish = "unknown", returnedModel = "unknown", outcome = "ERROR";
         long inputTokens = -1, outputTokens = -1;
         try {
-            var request = request(message, newestFirst);
             var response = exchange(request);
             status = response.statusCode();
             if (status == 429 || status == 503) throw unavailable();
             if (status == 408 || status == 504) throw new HttpTimeoutException("AI upstream timeout");
+            if (status == 400) throw new ProviderRejectedException();
             if (status < 200 || status >= 300) throw invalidResponse();
             var body = mapper.readTree(response.body());
-            if (body != null) {
-                finish = safeFinish(body.path("choices").path(0).path("finish_reason").asString(
-                        body.path("done_reason").asString("unknown")));
-                returnedModel = safeModel(body.path("model").asString("unknown"));
-                inputTokens = tokenCount(body.path("usage").path("prompt_tokens"), body.path("prompt_eval_count"));
-                outputTokens = tokenCount(body.path("usage").path("completion_tokens"), body.path("eval_count"));
-            }
-            var content = body == null ? null : content(body);
-            if ("content_filter".equals(finish) || "tool_calls".equals(finish)) throw invalidResponse();
-            if (content == null || !content.isTextual() || content.stringValue().isBlank()
-                    || content.stringValue().length() > 16000) throw invalidResponse();
-            String answer = content.stringValue().strip();
-            outcome = "length".equals(finish) ? "TRUNCATED" : "OK";
-            if ("length".equals(finish)) {
-                String notice = "\n\nLa respuesta alcanzó el límite de extensión y puede estar incompleta. Pide ampliar una parte concreta.";
-                answer = answer.substring(0, Math.min(answer.length(), 16000 - notice.length())) + notice;
-            }
-            return answer;
+            if (body == null || !body.isObject()) throw invalidResponse();
+            finish = safeFinish(body.path("choices").path(0).path("finish_reason").asString(
+                    body.path("done_reason").asString("unknown")));
+            returnedModel = safeModel(body.path("model").asString("unknown"));
+            inputTokens = tokenCount(body.path("usage").path("prompt_tokens"), body.path("prompt_eval_count"));
+            outputTokens = tokenCount(body.path("usage").path("completion_tokens"), body.path("eval_count"));
+            var calls = body.path("choices").path(0).path("message").path("tool_calls");
+            var content = content(body);
+            outcome = calls.isArray() && !calls.isEmpty() ? "TOOL_CALLS"
+                    : "content_filter".equals(finish) || "tool_calls".equals(finish) || content == null
+                        || !content.isTextual() || content.stringValue().isBlank() ? "ERROR"
+                    : "length".equals(finish) ? "TRUNCATED" : "OK";
+            return body;
         } catch (HttpTimeoutException exception) {
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
                     "El asistente tardó demasiado en responder. Inténtalo más tarde");
@@ -112,16 +117,35 @@ abstract class AbstractAiClient implements AiProvider {
             LOG.info("AI_GENERATION provider={} model={} returnedModel={} latencyMs={} inputTokens={} outputTokens={} finish={} status={} result={}",
                     this instanceof GroqClient ? "groq" : "ollama", safeModel(model()), returnedModel,
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), inputTokens, outputTokens, finish, status, outcome);
-            capacity.release();
         }
+    }
+
+    /** Extracts a completed text answer; filtered, tool-only or oversized outputs are rejected. */
+    protected final String answer(tools.jackson.databind.JsonNode body) {
+        String finish = safeFinish(body.path("choices").path(0).path("finish_reason").asString(
+                body.path("done_reason").asString("unknown")));
+        var content = content(body);
+        if ("content_filter".equals(finish) || "tool_calls".equals(finish)) throw invalidResponse();
+        if (content == null || !content.isTextual() || content.stringValue().isBlank()
+                || content.stringValue().length() > 16000) throw invalidResponse();
+        String answer = content.stringValue().strip();
+        if ("length".equals(finish)) {
+            String notice = "\n\nLa respuesta alcanzó el límite de extensión y puede estar incompleta. Pide ampliar una parte concreta.";
+            answer = answer.substring(0, Math.min(answer.length(), 16000 - notice.length())) + notice;
+        }
+        return answer;
     }
 
     protected abstract HttpRequest request(String message, List<OllamaContextTurn> turns);
     protected abstract tools.jackson.databind.JsonNode content(tools.jackson.databind.JsonNode body);
 
     static List<OllamaChatRequest.Message> contextMessages(String message, List<OllamaContextTurn> newestFirst) {
+        return contextMessages(message, newestFirst, SYSTEM_PROMPT);
+    }
+
+    static List<OllamaChatRequest.Message> contextMessages(String message, List<OllamaContextTurn> newestFirst, String prompt) {
         final int characterBudget = 12000;
-        String system = SYSTEM_PROMPT + TourismKnowledge.shared().evidence(message, newestFirst);
+        String system = prompt + TourismKnowledge.shared().evidence(message, newestFirst);
         int remaining = characterBudget - system.length() - message.length();
         var selected = new java.util.ArrayList<OllamaContextTurn>();
         for (var turn : newestFirst.stream().limit(5).toList()) {
@@ -205,12 +229,17 @@ abstract class AbstractAiClient implements AiProvider {
 
     private static final class ResponseTooLargeException extends IOException { }
 
-    private ResponseStatusException unavailable() {
+    /** HTTP 400 from the provider: still a sanitized 502 for clients. */
+    static final class ProviderRejectedException extends ResponseStatusException {
+        ProviderRejectedException() { super(HttpStatus.BAD_GATEWAY, "No se pudo obtener una respuesta del asistente"); }
+    }
+
+    protected final ResponseStatusException unavailable() {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "El asistente no está disponible. Inténtalo más tarde");
     }
 
-    private ResponseStatusException invalidResponse() {
+    protected final ResponseStatusException invalidResponse() {
         return new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                 "No se pudo obtener una respuesta del asistente");
     }

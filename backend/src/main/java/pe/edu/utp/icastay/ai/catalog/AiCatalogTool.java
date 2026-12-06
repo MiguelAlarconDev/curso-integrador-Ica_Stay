@@ -20,9 +20,15 @@ public class AiCatalogTool {
     }
 
     public Optional<AiChatResponse> response(String message) {
+        return response(message, false);
+    }
+
+    /** With deferMissingData, incomplete criteria go to the tool-capable model; refusals stay deterministic. */
+    public Optional<AiChatResponse> response(String message, boolean deferMissingData) {
         var parsed = AiCatalogQuery.parse(message);
         if (parsed.isEmpty()) return Optional.empty();
         var plan = parsed.get();
+        if (deferMissingData && plan.missingData()) return Optional.empty();
         if (plan.query().isEmpty()) return Optional.of(new AiChatResponse(plan.clarification(), "icastay-public-catalog-v1"));
         Future<AiChatResponse> pending;
         try { pending = workers.submit(() -> reader.readResponse(plan.query().orElseThrow())); }

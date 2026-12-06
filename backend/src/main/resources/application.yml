@@ -34,6 +34,7 @@ icastay:
     provider: ${AI_PROVIDER:ollama}
     groq-api-key: ${GROQ_API_KEY:}
     groq-model: ${GROQ_MODEL:}
+    tools-enabled: ${AI_TOOLS_ENABLED:true}
     session:
       signing-key: ${AI_SESSION_SIGNING_KEY:}
       secure: ${AI_SESSION_COOKIE_SECURE:true}

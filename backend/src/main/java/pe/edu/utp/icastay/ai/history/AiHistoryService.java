@@ -54,9 +54,13 @@ public class AiHistoryService {
         try {
             var documents = repository.findActive(owner, conversationId, clock.instant(), page, size);
             return new HistoryPage(true, documents.subList(0, Math.min(documents.size(), size)), page, size, documents.size() > size);
-        } catch (DataAccessException exception) {
+        } catch (org.springframework.dao.DataAccessResourceFailureException exception) {
             LOG.warn("AI_HISTORY result=UNAVAILABLE operation=READ");
             return new HistoryPage(false, List.of(), page, size, false);
+        } catch (DataAccessException exception) {
+            LOG.error("AI_HISTORY result=ERROR operation=READ");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR, "Error al recuperar el historial");
         }
     }
 }

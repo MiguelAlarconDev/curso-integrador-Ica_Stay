@@ -117,6 +117,28 @@ class AiHistoryServiceTest {
         assertFalse(output.getAll().contains(secret));
     }
 
+    @Test
+    void queryFailureIsNotReportedAsAnEmptyOrTemporarilyUnavailableHistory(
+            org.springframework.boot.test.system.CapturedOutput output) {
+        when(repository.findActive(anyString(), anyString(), any(), anyInt(), anyInt()))
+                .thenThrow(new org.springframework.dao.InvalidDataAccessApiUsageException("private detail"));
+        var failure = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.findActive(conversation, secret, 0, 50));
+        assertEquals(500, failure.getStatusCode().value());
+        assertTrue(output.getAll().contains("result=ERROR operation=READ"));
+        assertFalse(output.getAll().contains("private detail"));
+        assertNull(failure.getCause());
+        verify(repository, never()).insertAndRenew(any());
+    }
+
+    @Test
+    void missingOrExpiredDocumentsAreAvailableEmptyAndNeverWritten() {
+        when(repository.findActive(anyString(), anyString(), any(), anyInt(), anyInt())).thenReturn(List.of());
+        var page = service.findActive(conversation, secret, 0, 50);
+        assertTrue(page.available()); assertTrue(page.content().isEmpty()); assertFalse(page.hasNext());
+        verify(repository, never()).insertAndRenew(any());
+    }
+
     private AiConversationDocument document() {
         return new AiConversationDocument(UUID.randomUUID().toString(), 1, conversation,
                 AnonymousOwnerReference.derive(secret), "Q", "A", "model", NOW, NOW.plus(Duration.ofDays(30)));

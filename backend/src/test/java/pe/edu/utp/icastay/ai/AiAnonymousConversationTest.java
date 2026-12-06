@@ -88,6 +88,32 @@ class AiAnonymousConversationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.conversationId").isEmpty());
     }
 
+    @Test void firstVisitDoesNotContactMongoEvenWhenUnavailable() throws Exception {
+        mvc.perform(get("/api/v1/ai/conversations/current").param("size", "50"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.size").value(50)).andExpect(header().doesNotExist("Set-Cookie"));
+        verifyNoInteractions(history, ollama);
+    }
+
+    @Test void emptyExistingConversationKeepsItsIdentityWithoutWritingOrRotatingCookie() throws Exception {
+        var session = sessions.create();
+        var cookie = new Cookie(AiSessionService.COOKIE_NAME, AiSessionServiceTest.value(sessions.cookie(session)));
+        mvc.perform(get("/api/v1/ai/conversations/current").cookie(cookie))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.conversationId").value(session.conversationId()))
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        verify(history, never()).storeCompleted(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test void serverFailureDoesNotClearConversationCookie() throws Exception {
+        var session = sessions.create();
+        var cookie = new Cookie(AiSessionService.COOKIE_NAME, AiSessionServiceTest.value(sessions.cookie(session)));
+        doThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR))
+                .when(history).findActive(anyString(), anyString(), anyInt(), anyInt());
+        mvc.perform(get("/api/v1/ai/conversations/current").cookie(cookie))
+                .andExpect(status().isInternalServerError()).andExpect(header().doesNotExist("Set-Cookie"));
+    }
+
     @Test void invalidCookieCannotSelectAnExistingConversation() throws Exception {
         var valid = cookie(chat(null, "Pregunta"));
         var parts = valid.getValue().split("\\."); parts[1] = sessions.create().secret();

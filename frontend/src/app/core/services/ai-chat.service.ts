@@ -14,7 +14,9 @@ export class AiChatService {
     return this.http.get<AiConversationPage>(`${this.baseUrl.replace(/\/$/, '')}/api/v1/ai/conversations/current`, {
       withCredentials: true, params: { page: 0, size: 50 },
     }).pipe(
-      timeout(10_000),
+      // Restoration crosses the same proxy/backend startup as chat. Keep a bounded
+      // deadline without discarding a valid conversation after only ten seconds.
+      timeout(70_000),
       map(response => {
         if (!response || (response.conversationId !== null && typeof response.conversationId !== 'string')
           || response.page !== 0 || response.size !== 50 || typeof response.hasNext !== 'boolean'
@@ -29,9 +31,15 @@ export class AiChatService {
         // Backend order is createdAt DESC/id DESC. Reverse preserves its tie ordering.
         return { ...response, content: [...response.content].reverse() };
       }),
-      catchError(() => throwError(() => new Error(
-        'No pudimos recuperar la conversación. Puedes reintentar o seguir preguntando; el historial puede no estar disponible.',
-      ))),
+      catchError((error: unknown) => {
+        const status = error instanceof HttpErrorResponse ? error.status : null;
+        const message = error instanceof TimeoutError || status === 504
+          ? 'La recuperación de la conversación tardó demasiado. Puedes reintentar.'
+          : status === 0 ? 'No pudimos conectar para recuperar la conversación. Revisa tu conexión y reintenta.'
+          : status === 503 ? 'El historial no está disponible temporalmente. Puedes reintentar o seguir preguntando.'
+          : 'No pudimos recuperar la conversación por un error del servidor o una respuesta inválida. Puedes reintentar.';
+        return throwError(() => new Error(message));
+      }),
     );
   }
 

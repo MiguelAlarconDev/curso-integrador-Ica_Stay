@@ -21,12 +21,44 @@ public class AiChatController {
     private final AiSessionService sessions;
     private final AiHistoryService history;
     private final ObjectMapper mapper;
+    private final org.springframework.beans.factory.ObjectProvider<pe.edu.utp.icastay.ai.agent.AiReservationActionStore> actions;
 
     public AiChatController(AiChatService service, AiSessionService sessions, AiHistoryService history, ObjectMapper mapper) {
+        this(service, sessions, history, mapper, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AiChatController(AiChatService service, AiSessionService sessions, AiHistoryService history, ObjectMapper mapper,
+            org.springframework.beans.factory.ObjectProvider<pe.edu.utp.icastay.ai.agent.AiReservationActionStore> actions) {
         this.service = service;
         this.sessions = sessions;
         this.history = history;
         this.mapper = mapper;
+        this.actions = actions;
+    }
+
+    /**
+     * 04.4.1 New conversation: keeps the anonymous owner (cookie secret) and issues a new signed conversation id, so
+     * history, structured criteria and cards of the previous conversation are no longer reachable. Pending
+     * confirmations of that conversation become STALE. Nothing is deleted: MongoDB TTL policies stay as they are.
+     */
+    @org.springframework.web.bind.annotation.PostMapping(value = "/conversations", produces = "application/json")
+    public org.springframework.http.ResponseEntity<java.util.Map<String, String>> newConversation(HttpServletRequest request) {
+        var previous = sessions.read(request);
+        var next = previous.map(sessions::renew).orElseGet(sessions::create);
+        previous.ifPresent(old -> {
+            var store = actions == null ? null : actions.getIfAvailable();
+            if (store == null) return;
+            try {
+                store.expireConversation(pe.edu.utp.icastay.ai.history.AnonymousOwnerReference.derive(old.secret()), old.conversationId());
+            } catch (RuntimeException unavailable) {
+                // Still safe: confirmations are scoped to the cookie's conversation id, which no longer matches.
+                org.slf4j.LoggerFactory.getLogger(AiChatController.class).warn("AI_CONVERSATION result=EXPIRE_UNAVAILABLE");
+            }
+        });
+        org.slf4j.LoggerFactory.getLogger(AiChatController.class).info("AI_CONVERSATION result=NEW previous={}", previous.isPresent());
+        return org.springframework.http.ResponseEntity.status(HttpStatus.CREATED).header("Cache-Control", "no-store")
+                .header("Set-Cookie", sessions.cookie(next)).body(java.util.Map.of("conversationId", next.conversationId()));
     }
 
     public void chat(AiChatRequest request, HttpServletRequest httpRequest, HttpServletResponse response) throws IOException {

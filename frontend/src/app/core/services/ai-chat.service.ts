@@ -46,6 +46,25 @@ export class AiChatService {
     );
   }
 
+  /**
+   * Starts a new conversation: the backend keeps the session cookie owner and signs a new conversation id, so the
+   * previous history, criteria and pending confirmation cards stop applying. Nothing is deleted.
+   */
+  newConversation() {
+    return this.http.post<{ conversationId: string }>(`${this.baseUrl.replace(/\/$/, '')}/api/v1/ai/conversations`, null,
+      { withCredentials: true }).pipe(
+      timeout(30_000),
+      map(response => {
+        if (typeof response?.conversationId !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(response.conversationId)) {
+          throw new Error('Invalid response');
+        }
+        return response.conversationId;
+      }),
+      catchError(() => throwError(() => new Error('No pudimos iniciar una nueva conversación. La conversación actual se conserva; reintenta.'))),
+    );
+  }
+
   currentConversation() {
     return this.http.get<AiConversationPage>(`${this.baseUrl.replace(/\/$/, '')}/api/v1/ai/conversations/current`, {
       withCredentials: true, params: { page: 0, size: 50 },

@@ -210,7 +210,7 @@ describe('AiChat', () => {
     window.matchMedia = vi.fn(() => ({ matches: phone }) as MediaQueryList);
     try {
       const { page, toggle } = setup(); toggle();
-      const close = page.querySelector<HTMLButtonElement>('.info-toggle')!;
+      const close = page.querySelector<HTMLButtonElement>('.new-conversation')! // First focusable control of the header;
       const send = page.querySelector<HTMLButtonElement>('.send-chat')!;
       send.focus();
       const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });

@@ -61,6 +61,13 @@ public class MongoAiReservationActionStore implements AiReservationActionStore {
                 new Update().set("status", AiReservationAction.Status.STALE).set("outcome", "SUPERSEDED"), AiReservationAction.class);
     }
 
+    @Override
+    public void expireConversation(String owner, String conversationId) {
+        mongo.updateMulti(Query.query(Criteria.where("ownerReference").is(owner).and("conversationId").is(conversationId)
+                        .and("status").is(AiReservationAction.Status.PENDING)),
+                new Update().set("status", AiReservationAction.Status.STALE).set("outcome", "NEW_CONVERSATION"), AiReservationAction.class);
+    }
+
     static Query scope(String id, String owner, String conversationId, String userId) {
         if (id == null || owner == null || conversationId == null || userId == null) throw new IllegalArgumentException("Ámbito inválido");
         return Query.query(Criteria.where("_id").is(id).and("schemaVersion").is(AiReservationAction.SCHEMA_VERSION)

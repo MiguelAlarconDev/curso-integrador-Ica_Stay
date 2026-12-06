@@ -27,4 +27,7 @@ public interface AiReservationActionStore {
 
     /** Other PENDING proposals of the same conversation and user → STALE: only the newest card is confirmable. */
     void supersede(String owner, String conversationId, String userId, String keepId);
+
+    /** Every PENDING action of a conversation → STALE (the user started a new conversation). Nothing is deleted. */
+    void expireConversation(String owner, String conversationId);
 }

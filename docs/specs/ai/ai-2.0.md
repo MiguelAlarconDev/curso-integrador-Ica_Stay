@@ -539,3 +539,25 @@ Sin Mongo real en pruebas (atomicidad verificada con almacén en memoria y consu
 índices en Atlas. Reducción de tokens no medida contra Groq real. El resolver es léxico (español).
 Proveedor sin tools (Ollama) no usa el resolver. QA de escrituras antes de activar el flag.
 Sin commit, push ni deploy.
+
+## 04.4.1 — Nueva conversación
+
+- Cabecera del chat: botón `MessageSquarePlus` (Lucide) con `aria-label`/`title` «Nueva conversación».
+  Pide confirmación (`confirm` nativo) solo si hay mensajes del usuario; se deshabilita mientras se
+  reinicia (sin reinicios concurrentes).
+- Backend: `POST /api/v1/ai/conversations` (público, CSRF por Origin, CORS con credenciales) conserva el
+  secreto de la cookie (mismo propietario anónimo) y firma un `conversationId` UUID v4 nuevo. El historial,
+  el contexto estructurado y las tarjetas se consultan por conversación, así que la anterior deja de
+  aplicarse; sus confirmaciones PENDING pasan a STALE (`expireConversation`) y además ya no coinciden con
+  la cookie (404). No se borra nada: los documentos expiran por TTL. JWT y reservas no cambian.
+- Frontend: cancela la recuperación de historial y la respuesta en curso antes de pedir la nueva
+  conversación (evita que su cookie o su contenido lleguen después); un contador de generación ignora
+  callbacks tardíos. Al éxito restaura bienvenida y sugerencias y limpia mensajes, errores y tarjetas;
+  si falla, conserva la conversación y muestra el error. Al recargar, el historial de la nueva cookie
+  está vacío.
+- Validación: `AiNewConversationTest` (propietario conservado, contexto aislado, tarjeta obsoleta STALE/404,
+  sin cookie, CSRF) y regresión IA backend 290 ejecutadas, 0 fallos, 12 omitidas;
+  `ai-chat-new-conversation.spec.ts` (botón, confirmación, reinicio, historial pendiente y respuesta tardía,
+  error) y suite frontend 552/552; `ng build` y `test:lucide` correctos.
+- Riesgo residual no probado en navegador real: la respuesta abortada podría aplicar su cookie si sus
+  cabeceras llegan después de la nueva; el aborto previo lo hace improbable, no imposible.

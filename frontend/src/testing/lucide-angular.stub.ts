@@ -33,6 +33,9 @@ export class LucideChevronRight extends IconStub {}
 @Component({ selector: 'svg[lucideMenu]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'Menu' } })
 export class LucideMenu extends IconStub {}
 
+@Component({ selector: 'svg[lucideMessageSquarePlus]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'MessageSquarePlus' } })
+export class LucideMessageSquarePlus extends IconStub {}
+
 @Component({ selector: 'svg[lucideX]', template: '', changeDetection: ChangeDetectionStrategy.OnPush, host: { 'data-icon-stub': 'X' } })
 export class LucideX extends IconStub {}
 

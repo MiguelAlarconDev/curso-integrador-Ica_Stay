@@ -4,6 +4,10 @@
     <span class="chat-avatar" aria-hidden="true">✦</span>
     <div class="chat-title"><h2 id="icastay-ai-title">IcaStay AI</h2>
       <span class="chat-subtitle" id="icastay-ai-subtitle">Respuestas generadas por IA · verifica precios y fechas</span></div>
+    <button type="button" class="icon-btn new-conversation" aria-label="Nueva conversación" title="Nueva conversación"
+      [disabled]="resetting()" (click)="newConversation()">
+      <svg lucideMessageSquarePlus [size]="20" aria-hidden="true" />
+    </button>
     <button type="button" class="icon-btn info-toggle" [attr.aria-expanded]="infoOpen()" aria-controls="icastay-ai-privacy"
       aria-label="Privacidad e historial" title="Privacidad e historial" (click)="infoOpen.set(!infoOpen())">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
@@ -32,6 +36,7 @@
         } @else { <p>Podrás intentar recuperar el historial al volver a cargar la página.</p> }
       </div>
     }
+    @if (resetError()) { <p class="chat-help reset-error" role="alert">{{ resetError() }}</p> }
     @if (historyTruncated()) { <p class="chat-help history-note">Se muestran los últimos 50 intercambios.</p> }
     @for (item of messages(); track item.id) {
       <div class="message" [class.user-message]="item.role === 'user'" [class.assistant-message]="item.role === 'assistant'"

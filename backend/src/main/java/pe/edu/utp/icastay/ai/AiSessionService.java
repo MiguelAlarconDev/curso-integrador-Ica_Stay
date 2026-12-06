@@ -62,6 +62,11 @@ public class AiSessionService {
                 UUID.randomUUID().toString(), clock.instant().plus(LIFETIME));
     }
 
+    /** Same anonymous owner (secret) with a fresh conversation id: history, criteria and cards start empty. */
+    public Session renew(Session session) {
+        return new Session(session.secret(), UUID.randomUUID().toString(), clock.instant().plus(LIFETIME));
+    }
+
     public Optional<Session> read(HttpServletRequest request) {
         String value = null;
         if (request.getCookies() != null) for (Cookie cookie : request.getCookies()) {

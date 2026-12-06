@@ -23,6 +23,7 @@
   color: var(--ds-color-text-muted); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--ds-color-surface-muted); color: var(--ds-color-text); }
 .icon-btn:focus-visible { outline: none; box-shadow: var(--ds-focus-ring); }
+.icon-btn:disabled { opacity: .5; cursor: progress; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .chat-info { flex: none; padding: 10px 16px; background: var(--ds-color-bg); border-bottom: 1px solid var(--ds-color-border); font-size: .78rem; color: var(--ds-color-text);
   line-height: 1.45; max-height: 40%; overflow-y: auto; }

@@ -44,6 +44,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/chat").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ai/conversations").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/actions/*/confirm").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/ai/conversations/current").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/hotels", "/api/v1/hotels/**").permitAll()
@@ -84,6 +85,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/api/v1/ai/chat", chat);
         source.registerCorsConfiguration("/api/v1/ai/conversations/current", history);
         source.registerCorsConfiguration("/api/v1/ai/actions/**", chat);
+        source.registerCorsConfiguration("/api/v1/ai/conversations", chat);
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
     }

@@ -19,7 +19,7 @@ public class AiCookieCsrfFilter extends OncePerRequestFilter {
         String path = request.getServletPath().isEmpty() ? request.getRequestURI() : request.getServletPath();
         // Cookie-authenticated writes: chat and the confirmation of assistant actions.
         boolean chat = "POST".equals(request.getMethod()) && ("/api/v1/ai/chat".equals(path)
-                || path.matches("/api/v1/ai/actions/[^/]{1,64}/confirm"));
+                || "/api/v1/ai/conversations".equals(path) || path.matches("/api/v1/ai/actions/[^/]{1,64}/confirm"));
         boolean history = "GET".equals(request.getMethod()) && "/api/v1/ai/conversations/current".equals(path);
         if (chat || history) {
             response.setHeader("Cache-Control", "no-store");

@@ -53,6 +53,13 @@ public class InMemoryAiReservationActionStore implements AiReservationActionStor
                 && userId.equals(action.userId()) ? action.with(AiReservationAction.Status.STALE, null, "SUPERSEDED", null, null) : action);
     }
 
+    @Override
+    public void expireConversation(String owner, String conversationId) {
+        actions.replaceAll((key, action) -> action.status() == AiReservationAction.Status.PENDING
+                && owner.equals(action.ownerReference()) && conversationId.equals(action.conversationId())
+                ? action.with(AiReservationAction.Status.STALE, null, "NEW_CONVERSATION", null, null) : action);
+    }
+
     private Optional<AiReservationAction> transition(String id, String owner, String conversationId, String userId,
             java.util.function.Predicate<AiReservationAction> allowed,
             java.util.function.UnaryOperator<AiReservationAction> next) {

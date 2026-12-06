@@ -7,6 +7,7 @@ import { AiActionCard, AiCatalog, AiLink, AiReservationItem } from '../../core/m
 import { AiAgentCards } from './ai-agent-cards';
 import { AiCatalogCards } from './ai-catalog-cards';
 import { RichText } from '../../shared/rich-text/rich-text';
+import { LucideMessageSquarePlus } from '@lucide/angular';
 
 interface ChatMessage {
   id: number; role: 'user' | 'assistant'; text: string; error?: string; catalog?: AiCatalog; historical?: boolean;
@@ -14,13 +15,16 @@ interface ChatMessage {
 }
 
 const MAX_LENGTH = 1000;
+const WELCOME: ChatMessage = {
+  id: 0, role: 'assistant', text: '¡Hola! Soy IcaStay AI. Te ayudo a planear tu viaje: destinos, gastronomía, transporte e itinerarios, con especial atención a Ica. También puedo consultar alojamientos del catálogo. ¿Qué te gustaría explorar?',
+};
 const COUNTER_FROM = 800;
 const FIELD_MAX_HEIGHT = 160;
 /** Distance (px) from the bottom under which the reader is considered to be following the conversation. */
 const FOLLOW_THRESHOLD = 80;
 
 @Component({
-  selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards, AiAgentCards, RichText],
+  selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards, AiAgentCards, RichText, LucideMessageSquarePlus],
   templateUrl: './ai-chat.html', styleUrls: ['./ai-chat.css', './ai-chat-composer.css', './ai-chat-messages.css'], changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.is-open]': 'open()', '[style.--chat-vh]': 'viewportHeight()' },
 })
@@ -37,6 +41,9 @@ export class AiChat implements AfterViewChecked, OnInit {
   private following = true;
   private nextId = 1;
   private historyRequest?: Subscription;
+  private chatRequest?: Subscription;
+  /** Incremented on every new conversation; late callbacks of an older generation are ignored. */
+  private generation = 0;
   protected readonly open = signal(false);
   protected readonly expanded = signal(false);
   protected readonly infoOpen = signal(false);
@@ -49,9 +56,9 @@ export class AiChat implements AfterViewChecked, OnInit {
   protected readonly historyTruncated = signal(false);
   protected readonly started = signal(false);
   protected readonly announcement = signal('');
-  protected readonly messages = signal<ChatMessage[]>([{
-    id: 0, role: 'assistant', text: '¡Hola! Soy IcaStay AI. Te ayudo a planear tu viaje: destinos, gastronomía, transporte e itinerarios, con especial atención a Ica. También puedo consultar alojamientos del catálogo. ¿Qué te gustaría explorar?',
-  }]);
+  protected readonly resetting = signal(false);
+  protected readonly resetError = signal('');
+  protected readonly messages = signal<ChatMessage[]>([WELCOME]);
   protected readonly message = new FormControl('', { nonNullable: true, validators: [
     Validators.maxLength(MAX_LENGTH), control => typeof control.value === 'string' && control.value.trim() ? null : { blank: true },
   ] });
@@ -76,7 +83,8 @@ export class AiChat implements AfterViewChecked, OnInit {
   ngOnInit(): void { this.loadHistory(); }
 
   protected loadHistory(): void {
-    if (this.historyLoading() || this.started()) return;
+    if (this.historyLoading() || this.started() || this.resetting()) return;
+    const generation = this.generation;
     this.historyLoading.set(true);
     this.historyError.set('');
     if (this.open()) this.focusTarget = 'field';
@@ -84,7 +92,7 @@ export class AiChat implements AfterViewChecked, OnInit {
     this.historyRequest = this.service.currentConversation().pipe(takeUntilDestroyed(this.destroyRef),
       finalize(() => this.historyLoading.set(false))).subscribe({
       next: page => {
-        if (this.started()) return;
+        if (this.started() || generation !== this.generation) return;
         this.messages.update(messages => [messages[0], ...page.content.flatMap(item => [
           { id: this.nextId++, role: 'user' as const, text: item.question },
           { id: this.nextId++, role: 'assistant' as const, text: item.answer, historical: true },
@@ -94,8 +102,50 @@ export class AiChat implements AfterViewChecked, OnInit {
         this.scrollPending = 'bottom';
       },
       error: (error: Error) => {
+        if (generation !== this.generation) return;
         this.historyError.set(error.message);
         if (this.open()) this.announcement.set(error.message);
+      },
+    });
+  }
+
+  /**
+   * 04.4.1 New conversation. Asks before discarding visible messages, cancels pending history and chat requests,
+   * asks the backend for a new signed conversation id (same session cookie and account) and restores the welcome.
+   */
+  protected newConversation(): void {
+    if (this.resetting()) return;
+    const hasMessages = this.messages().some(item => item.role === 'user');
+    if (hasMessages && !globalThis.confirm?.('¿Iniciar una nueva conversación? Los mensajes actuales dejarán de mostrarse y las confirmaciones pendientes se anularán. Tus reservas no cambian.')) return;
+    this.generation++;
+    this.historyRequest?.unsubscribe();
+    // Abort the in-flight answer first so its response (and cookie) cannot land after the new conversation.
+    const interrupted = this.loading();
+    this.chatRequest?.unsubscribe();
+    this.loading.set(false);
+    this.historyLoading.set(false);
+    this.resetting.set(true);
+    this.resetError.set('');
+    this.announcement.set('Iniciando una nueva conversación.');
+    this.service.newConversation().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.resetting.set(false))).subscribe({
+      next: () => {
+        this.messages.set([WELCOME]);
+        this.historyError.set('');
+        this.historyTruncated.set(false);
+        this.started.set(false);
+        this.attempted.set(false);
+        this.unseen.set(false);
+        this.message.reset();
+        this.resizePending = true;
+        this.scrollPending = 'bottom';
+        this.focusTarget = 'field';
+        this.announcement.set('Nueva conversación iniciada.');
+      },
+      error: (error: Error) => {
+        this.resetError.set(error.message);
+        this.announcement.set(error.message);
+        if (interrupted) this.messages.update(messages => messages.map((item, index) => index === messages.length - 1
+          && item.role === 'user' ? { ...item, error: 'La consulta se interrumpió. Puedes reintentarla.' } : item));
       },
     });
   }
@@ -175,7 +225,7 @@ export class AiChat implements AfterViewChecked, OnInit {
   }
 
   protected send(): void {
-    if (this.loading()) return;
+    if (this.loading() || this.resetting()) return;
     this.message.markAsTouched();
     if (this.message.invalid) { this.attempted.set(true); return; }
     this.attempted.set(false);
@@ -206,15 +256,18 @@ export class AiChat implements AfterViewChecked, OnInit {
   }
 
   private request(message: ChatMessage): void {
+    const generation = this.generation;
     this.loading.set(true);
     this.focusTarget = 'field';
     this.messages.update(messages => messages.map(item => item.id === message.id ? { ...item, error: undefined } : item));
     this.announcement.set('IcaStay AI está preparando una respuesta.');
     this.scrollPending = 'bottom';
     this.unseen.set(false);
-    this.service.chat(message.text).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
-      .subscribe({
+    this.chatRequest = this.service.chat(message.text).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      if (generation === this.generation) this.loading.set(false);
+    })).subscribe({
         next: response => {
+          if (generation !== this.generation) return;
           const id = this.nextId++;
           this.messages.update(messages => messages.flatMap(item => item.id === message.id
             ? [item, { id, role: 'assistant' as const, text: response.answer, catalog: response.catalog,
@@ -223,6 +276,7 @@ export class AiChat implements AfterViewChecked, OnInit {
           this.follow(id);
         },
         error: (error: Error) => {
+          if (generation !== this.generation) return;
           this.messages.update(messages => messages.map(item => item.id === message.id ? { ...item, error: error.message } : item));
           this.announcement.set(error.message);
           this.follow('bottom');

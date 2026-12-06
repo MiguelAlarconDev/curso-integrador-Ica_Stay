@@ -60,6 +60,11 @@ public class ReservationEntity {
     protected ReservationEntity() {
     }
 
+    void cancel(Instant now) {
+        status = "CANCELLED";
+        updatedAt = now;
+    }
+
     void confirm(Instant now) {
         status = "CONFIRMED";
         updatedAt = now;

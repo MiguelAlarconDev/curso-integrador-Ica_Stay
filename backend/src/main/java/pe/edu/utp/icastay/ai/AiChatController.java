@@ -29,10 +29,16 @@ public class AiChatController {
         this.mapper = mapper;
     }
 
+    public void chat(AiChatRequest request, HttpServletRequest httpRequest, HttpServletResponse response) throws IOException {
+        chat(request, httpRequest, response, null);
+    }
+
     @PostMapping(value = "/chat", consumes = "application/json", produces = "application/json")
-    public void chat(@RequestBody AiChatRequest request, HttpServletRequest httpRequest, HttpServletResponse response) throws IOException {
+    public void chat(@RequestBody AiChatRequest request, HttpServletRequest httpRequest, HttpServletResponse response,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal pe.edu.utp.icastay.auth.AuthenticatedUser user) throws IOException {
         var session = sessions.read(httpRequest).orElseGet(sessions::create);
-        var answer = service.chat(request, session);
+        // Anonymous chat keeps the original call; a JWT (optional) only enables the reservation agent.
+        var answer = user == null ? service.chat(request, session) : service.chat(request, session, user);
         byte[] json = mapper.writeValueAsBytes(answer);
         response.setContentType("application/json");
         response.setHeader("Cache-Control", "no-store");

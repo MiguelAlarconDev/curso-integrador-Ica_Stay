@@ -49,6 +49,9 @@ abstract class AbstractAiClient implements AiProvider {
     protected final ObjectMapper mapper;
     protected final AiProperties properties;
     private final Semaphore capacity;
+    /** System.nanoTime() until which the provider asked us to wait (HTTP 429 Retry-After). Shared by all requests. */
+    private volatile long blockedUntil = System.nanoTime();
+    static final long DEFAULT_RETRY_SECONDS = 10, MAX_RETRY_SECONDS = 120;
 
     AbstractAiClient(HttpClient client, ObjectMapper mapper, AiProperties properties) {
         this.client = client;
@@ -81,9 +84,23 @@ abstract class AbstractAiClient implements AiProvider {
         String finish = "unknown", returnedModel = "unknown", outcome = "ERROR";
         long inputTokens = -1, outputTokens = -1;
         try {
+            long wait = blockedUntil - System.nanoTime();
+            if (wait > 0) {
+                // Respect the provider's Retry-After locally: no call (and no retry) until it elapses.
+                outcome = "RATE_LIMITED_LOCAL";
+                throw new RateLimitedException(Math.max(1, TimeUnit.NANOSECONDS.toSeconds(wait + 999_999_999L)));
+            }
             var response = exchange(request);
             status = response.statusCode();
-            if (status == 429 || status == 503) throw unavailable();
+            if (status == 429) {
+                long seconds = retryAfterSeconds(response.headers() == null ? null
+                        : response.headers().firstValue("retry-after").orElse(null), java.time.Instant.now());
+                blockedUntil = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+                outcome = "RATE_LIMITED";
+                LOG.warn("AI_RATE_LIMIT provider={} retryAfterSeconds={}", this instanceof GroqClient ? "groq" : "ollama", seconds);
+                throw new RateLimitedException(seconds);
+            }
+            if (status == 503) throw unavailable();
             if (status == 408 || status == 504) throw new HttpTimeoutException("AI upstream timeout");
             if (status == 400) {
                 logProviderError(response.body());
@@ -170,11 +187,19 @@ abstract class AbstractAiClient implements AiProvider {
     }
 
     static List<OllamaChatRequest.Message> contextMessages(String message, List<OllamaContextTurn> newestFirst, String prompt) {
-        final int characterBudget = 12000;
-        String system = prompt + TourismKnowledge.shared().evidence(message, newestFirst);
+        return contextMessages(message, newestFirst, prompt, true, 5, 12000);
+    }
+
+    /**
+     * Builds system + history + question within a character budget. The tool path sends fewer, shorter turns and no
+     * tourism evidence: catalog facts come from tools and earlier catalog answers are placeholders anyway.
+     */
+    static List<OllamaChatRequest.Message> contextMessages(String message, List<OllamaContextTurn> newestFirst, String prompt,
+            boolean evidence, int maxTurns, int characterBudget) {
+        String system = prompt + (evidence ? TourismKnowledge.shared().evidence(message, newestFirst) : "");
         int remaining = characterBudget - system.length() - message.length();
         var selected = new java.util.ArrayList<OllamaContextTurn>();
-        for (var turn : newestFirst.stream().limit(5).toList()) {
+        for (var turn : newestFirst.stream().limit(maxTurns).toList()) {
             int size = turn.question().length() + turn.answer().length();
             if (size > remaining) break;
             selected.add(turn); remaining -= size;
@@ -254,6 +279,37 @@ abstract class AbstractAiClient implements AiProvider {
     }
 
     private static final class ResponseTooLargeException extends IOException { }
+
+    /**
+     * Retry-After as delta-seconds or HTTP-date, clamped to [1, MAX_RETRY_SECONDS]; DEFAULT_RETRY_SECONDS when absent
+     * or unreadable.
+     */
+    static long retryAfterSeconds(String header, java.time.Instant now) {
+        if (header == null || header.isBlank() || header.length() > 64) return DEFAULT_RETRY_SECONDS;
+        String value = header.strip();
+        long seconds;
+        try {
+            seconds = value.matches("[0-9]{1,6}(\\.[0-9]{1,3})?") ? (long) Math.ceil(Double.parseDouble(value))
+                    : java.time.Duration.between(now, java.time.ZonedDateTime.parse(value,
+                            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()).toSeconds() + 1;
+        } catch (RuntimeException unreadable) { return DEFAULT_RETRY_SECONDS; }
+        return Math.min(MAX_RETRY_SECONDS, Math.max(1, seconds));
+    }
+
+    /** Provider rate limit (or local cooldown): HTTP 429 to the client with the remaining Retry-After. */
+    public static final class RateLimitedException extends ResponseStatusException {
+        private final long seconds;
+        RateLimitedException(long seconds) {
+            super(HttpStatus.TOO_MANY_REQUESTS, "El asistente alcanzó temporalmente su límite de uso. Reintenta en " + seconds + " s.");
+            this.seconds = seconds;
+        }
+        public long retryAfterSeconds() { return seconds; }
+        @Override public org.springframework.http.HttpHeaders getHeaders() {
+            var headers = new org.springframework.http.HttpHeaders();
+            headers.set("Retry-After", Long.toString(seconds));
+            return headers;
+        }
+    }
 
     /** HTTP 400 from the provider: still a sanitized 502 for clients. */
     static final class ProviderRejectedException extends ResponseStatusException {

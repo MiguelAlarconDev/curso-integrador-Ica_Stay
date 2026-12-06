@@ -1,0 +1,21 @@
+:host { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.action-card { background: var(--ica-cream); border: 1px solid var(--ica-arena); border-top: 3px solid var(--ica-green); border-radius: 12px; padding: 12px 14px; }
+.action-card.cancel { border-top-color: #9b2c2c; }
+h3 { font-size: 1.05rem; margin: 0 0 8px; color: var(--ica-green); }
+dl { display: grid; gap: 4px; margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: 12px; font-size: .82rem; }
+dt { color: #4f5a54; }
+dd { margin: 0; font-weight: 600; text-align: right; }
+.total { border-top: 1px solid var(--ica-arena); padding-top: 6px; font-size: .95rem; }
+.note { font-size: .75rem; color: #4f5a54; margin: 8px 0 0; }
+.confirm { margin-top: 10px; min-height: 44px; width: 100%; border: 0; border-radius: 10px; background: var(--ica-green); color: var(--ica-white); font-weight: 700; cursor: pointer; }
+.cancel .confirm { background: #9b2c2c; }
+.confirm:disabled { opacity: .6; cursor: progress; }
+.confirm:focus-visible, a:focus-visible { outline: 2px solid var(--ica-gold); outline-offset: 3px; }
+.outcome { margin: 10px 0 0; font-size: .85rem; font-weight: 600; color: #6b4614; }
+.outcome.done { color: var(--ica-green); }
+.reservations { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.reservations li { display: grid; gap: 2px; background: var(--ica-white); border: 1px solid var(--ica-arena); border-radius: 10px; padding: 8px 10px; font-size: .8rem; }
+.badge { justify-self: start; padding: 1px 8px; border-radius: 999px; background: var(--ica-cream); font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ica-green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

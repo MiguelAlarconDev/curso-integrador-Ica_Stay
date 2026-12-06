@@ -476,3 +476,66 @@ Validar en Render con GROQ_MODEL real y revisar `AI_TOOL`/`AI_PROVIDER_ERROR`. `
 valida «pasado» en UTC: entre 19:00 y 24:00 de Lima una entrada «hoy» puede rechazarse
 (error controlado). Contexto en memoria de una instancia. Las respuestas de catálogo son
 plantillas: menos naturales, pero verificables. Sin PostgreSQL real, commit, push ni deploy.
+
+## 04.3 — Optimización conversacional y agente de reservas
+
+Contexto: producción confirmó HTTP 429 de Groq (GPT-OSS-120B) y ~3000 tokens de entrada por llamada.
+
+### A. Optimización
+
+- `AiTurnResolver` (Spring, sin LLM): respuestas cortas («4», «mañana por dos noches», «presupuesto
+  200», «sí/no»), pedidos simples («hoteles», «precio total») y toda intención de reserva. Solo se
+  resuelve si todas las palabras son reconocidas; si no, va al modelo. Un número suelto se interpreta
+  según lo preguntado (`awaiting`: hotel → opción, huéspedes, presupuesto); sin pregunta pendiente va
+  al modelo. Usa las mismas herramientas validadas: los datos siguen viniendo del catálogo.
+- Contexto estructurado en MongoDB (`ai_conversation_contexts`, TTL 6 h, `_id` = owner:conversación,
+  lectura filtrada por owner derivado de la cookie, conversación y `expiresAt`), con copia en memoria
+  si Mongo falla. Se guarda en `finally`, también ante 429/timeout de Groq. Añade `awaiting`, opciones
+  listadas, habitación cotizada, intención y acción pendiente; sigue sin precios ni disponibilidad.
+- Sin preguntas duplicadas: nunca se piden datos conocidos; una sola pregunta por respuesta.
+- Intención: turismo → camino sin herramientas; alojamiento → herramientas con prompt compacto
+  (~40 % del general), 2 turnos de historial (respuestas ≤ 400 caracteres, presupuesto 6000) y sin
+  evidencia RAG. Camino general sin cambios (5 turnos/12000).
+- 429: `Retry-After` (segundos o fecha HTTP, 1–120 s; 10 s si falta) abre una pausa local compartida;
+  no hay reintentos ni llamadas durante la pausa. El cliente recibe 429 + `Retry-After`; si ya hubo
+  datos verificados en la ronda, se responden. Angular muestra «Reintenta en N s».
+- Fechas de negocio en America/Lima (`ReservationLimits.BUSINESS_ZONE`) en `RoomService` y
+  `ReservationService`; los timestamps (retención de 15 min, auditoría) siguen en UTC.
+
+### B. Agente de reservas
+
+- Lecturas («mis reservas») y preparación de tarjetas en el chat, deterministas: los datos personales
+  no se envían al proveedor y la respuesta se guarda redactada en el historial (que pertenece al
+  navegador, no a la cuenta). Solo rol USER con JWT; anónimos reciben enlace a iniciar sesión.
+- Reserva: `calculate_price` nuevo → tarjeta (hotel, habitación, fechas, noches, huéspedes, precio,
+  total) persistida en `ai_reservation_actions` ligada a owner, conversación, usuario (hash) y operación
+  exacta; vence en 10 min; solo la última tarjeta es válida. «sí» por texto no escribe.
+- Única escritura: `POST /api/v1/ai/actions/{id}/confirm` (JWT USER + cookie IA + Origin + flag).
+  Transición atómica PENDING→EXECUTING (findAndModify): una sola ejecución concurrente; DONE se repite
+  idempotente (retención 24 h). `ReservationService.createQuoted` crea con la habitación bloqueada y
+  revierte si el total cambió (PRICE_CHANGED); solapamiento → UNAVAILABLE; ambos exigen nueva tarjeta.
+  Se conserva PENDING_PAYMENT, plazo de 15 min y el pago existente (enlace a `/my-reservations/{id}`).
+  Recuperación: antes de crear se busca una reserva propia equivalente creada tras la tarjeta.
+- Cancelación: no existía regla. Decisión: solo reservas propias PENDING_PAYMENT con plazo vigente
+  (`cancelOwnPending`, mismo orden de bloqueo que el pago). Las pagadas no se cancelan: no hay
+  política de reembolso. Revisar con el equipo antes de ampliar.
+- Flag `icastay.ai.reservation-writes-enabled` (`AI_RESERVATION_WRITES_ENABLED`, por defecto false):
+  sin ella no hay tarjetas y el endpoint responde 404.
+- Índices (plan, no se aplican solos): `AiAgentIndexes` (TTL `expiresAt` y `retainUntil`).
+
+### Validación 04.3
+
+- Backend completo `mvn -o test`: **571 ejecutadas, 0 fallos, 0 errores, 12 omitidas** (con PostgreSQL local).
+- Nuevas: `AiAgentConversationTest` (QA hoteles → presupuesto 200 → «4» → mañana dos noches →
+  300.00 PEN sin llamar al modelo; aislamiento; autenticación; confirmación ligada; concurrencia 8 hilos
+  = 1 escritura; idempotencia; precio/disponibilidad cambiados; expiración; cancelación; flag; historial
+  redactado), `AiRateLimitTest`, `AiConversationContextStoreMongoTest` (Mongo simulado),
+  `AiActionControllerTest`, `ReservationAgentRulesTest`, `RoomServiceLimaDateTest`.
+- Frontend: pruebas IA focalizadas 79/79; suite completa 547/547; `ng build` correcto.
+
+### Riesgos y pendientes 04.3
+
+Sin Mongo real en pruebas (atomicidad verificada con almacén en memoria y consultas simuladas); crear
+índices en Atlas. Reducción de tokens no medida contra Groq real. El resolver es léxico (español).
+Proveedor sin tools (Ollama) no usa el resolver. QA de escrituras antes de activar el flag.
+Sin commit, push ni deploy.

@@ -43,6 +43,9 @@
           <details><summary>Ver respuesta completa</summary><app-rich-text [text]="item.text" [extended]="true" /></details>
         } @else if (item.role === 'assistant') { <app-rich-text [text]="item.text" [extended]="true" /> }
         @else { <p>{{ item.text }}</p> }
+        @if (item.action || item.reservations || item.links?.length) {
+          <app-ai-agent-cards [action]="item.action" [reservations]="item.reservations" [links]="item.links ?? []" />
+        }
         @if (item.error) {
           <div class="message-error" role="alert"><p>{{ item.error }}</p>
             <button type="button" class="retry-chat" [disabled]="loading()" (click)="retry(item)" aria-label="Reintentar esta pregunta">Reintentar</button>

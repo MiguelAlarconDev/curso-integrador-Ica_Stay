@@ -3,11 +3,15 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize, Subscription } from 'rxjs';
 import { AiChatService } from '../../core/services/ai-chat.service';
-import { AiCatalog } from '../../core/models/ai-chat';
+import { AiActionCard, AiCatalog, AiLink, AiReservationItem } from '../../core/models/ai-chat';
+import { AiAgentCards } from './ai-agent-cards';
 import { AiCatalogCards } from './ai-catalog-cards';
 import { RichText } from '../../shared/rich-text/rich-text';
 
-interface ChatMessage { id: number; role: 'user' | 'assistant'; text: string; error?: string; catalog?: AiCatalog; historical?: boolean; }
+interface ChatMessage {
+  id: number; role: 'user' | 'assistant'; text: string; error?: string; catalog?: AiCatalog; historical?: boolean;
+  action?: AiActionCard; reservations?: AiReservationItem[]; links?: AiLink[];
+}
 
 const MAX_LENGTH = 1000;
 const COUNTER_FROM = 800;
@@ -16,7 +20,7 @@ const FIELD_MAX_HEIGHT = 160;
 const FOLLOW_THRESHOLD = 80;
 
 @Component({
-  selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards, RichText],
+  selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards, AiAgentCards, RichText],
   templateUrl: './ai-chat.html', styleUrls: ['./ai-chat.css', './ai-chat-composer.css', './ai-chat-messages.css'], changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.is-open]': 'open()', '[style.--chat-vh]': 'viewportHeight()' },
 })
@@ -213,7 +217,8 @@ export class AiChat implements AfterViewChecked, OnInit {
         next: response => {
           const id = this.nextId++;
           this.messages.update(messages => messages.flatMap(item => item.id === message.id
-            ? [item, { id, role: 'assistant' as const, text: response.answer, catalog: response.catalog }] : [item]));
+            ? [item, { id, role: 'assistant' as const, text: response.answer, catalog: response.catalog,
+              action: response.action, reservations: response.reservations, links: response.links }] : [item]));
           this.announcement.set(`IcaStay AI: ${response.answer}`);
           this.follow(id);
         },

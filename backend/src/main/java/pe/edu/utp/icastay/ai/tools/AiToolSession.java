@@ -36,6 +36,13 @@ public final class AiToolSession {
     private record Known(String name, String city) {}
     private record Details(String address, String description) {}
     private record Quote(String hotel, String room, String pricePerNight, long nights, String total, String currency, boolean withinBudget) {}
+
+    /** Last quote computed by calculate_price in this request: real room, dates and server total. */
+    public record VerifiedQuote(UUID hotelId, String hotelName, UUID roomId, String roomNumber, LocalDate checkIn,
+            LocalDate checkOut, int guests, BigDecimal pricePerNight, BigDecimal total, String currency, boolean withinBudget) {
+        public long nights() { return ChronoUnit.DAYS.between(checkIn, checkOut); }
+        @Override public String toString() { return "VerifiedQuote[omitida]"; }
+    }
     private record Stay(String in, String out, int guests) {}
 
     private final AiCatalogTools tools;
@@ -53,16 +60,36 @@ public final class AiToolSession {
     private UUID selectedHotel;
     private Integer guests;
     private BigDecimal budget;
+    private final List<AiConversationContext.Option> previousOptions;
+    private List<String> awaiting = List.of();
+    private boolean awaitingSet;
+    private String intent;
+    private UUID quotedRoom;
+    private String quotedRoomNumber;
+    private VerifiedQuote lastQuote;
+    private String userRef, pendingAction;
+    private List<AiConversationContext.Option> overriddenOptions;
 
     AiToolSession(AiCatalogTools tools, AiConversationContext context) {
         this.tools = tools;
         city = context.city(); checkIn = context.checkIn(); checkOut = context.checkOut();
         guests = context.guests(); budget = context.budgetPerNight();
+        // Hotels and rooms below were verified by tool results in earlier turns of this same conversation.
+        previousOptions = context.options();
+        for (var option : previousOptions) if (option.hotel()) hotels.put(option.id(), new Known(safe(option.name(), 180), safe(option.city(), 120)));
         if (context.hotelId() != null && context.hotelName() != null) {
-            // Verified by a tool result in an earlier turn of this same conversation.
             selectedHotel = context.hotelId();
             hotels.put(selectedHotel, new Known(safe(context.hotelName(), 180), safe(context.hotelCity(), 120)));
+            if (context.roomId() != null) {
+                roomHotels.put(context.roomId(), selectedHotel);
+                quotedRoom = context.roomId();
+                quotedRoomNumber = context.roomNumber();
+            }
         }
+        awaiting = context.awaiting();
+        intent = context.intent();
+        userRef = context.userRef();
+        pendingAction = context.pendingAction();
     }
 
     public List<Map<String, Object>> definitions() { return tools.definitions(); }
@@ -74,8 +101,77 @@ public final class AiToolSession {
     /** Criteria to persist for the next turn; prices and availability are deliberately excluded. */
     public AiConversationContext context() {
         var hotel = selectedHotel == null ? null : hotels.get(selectedHotel);
+        boolean sameRoom = hotel != null && quotedRoom != null && selectedHotel.equals(roomHotels.get(quotedRoom));
         return new AiConversationContext(city, hotel == null ? null : selectedHotel, hotel == null ? null : hotel.name(),
-                hotel == null ? null : hotel.city(), checkIn, checkOut, guests, budget);
+                hotel == null ? null : hotel.city(), checkIn, checkOut, guests, budget,
+                awaitingSet ? awaiting : pendingFields(), options(), sameRoom ? quotedRoom : null,
+                sameRoom ? quotedRoomNumber : null, intent, userRef, pendingAction);
+    }
+
+    // ---- Deterministic turn support (AiTurnResolver). Values come from parsed user input, never from model text. ----
+
+    public Integer guests() { return guests; }
+    public BigDecimal budget() { return budget; }
+    public String city() { return city; }
+    public String intent() { return intent; }
+    public List<String> awaiting() { return awaiting; }
+    public String userRef() { return userRef; }
+    public String pendingAction() { return pendingAction; }
+    public Optional<LocalDate> checkIn() { return Optional.ofNullable(checkIn).map(LocalDate::parse); }
+    public Optional<LocalDate> checkOut() { return Optional.ofNullable(checkOut).map(LocalDate::parse); }
+    public Optional<UUID> selectedHotel() { return Optional.ofNullable(selectedHotel); }
+    public Optional<String> selectedHotelName() { return Optional.ofNullable(selectedHotel).map(hotels::get).map(Known::name); }
+    public Optional<VerifiedQuote> lastQuote() { return Optional.ofNullable(lastQuote); }
+    public Optional<UUID> quotedRoom() { return Optional.ofNullable(quotedRoom); }
+    public boolean hasCatalogCriteria() { return city != null || selectedHotel != null || checkIn != null || guests != null || budget != null; }
+
+    public void applyGuests(int value) { guests = value; }
+    public void applyBudget(BigDecimal value) { budget = value.stripTrailingZeros(); }
+    public void applyCity(String value) { city = safe(value, 120); }
+    public void applyIntent(String value) { intent = value; }
+    /** Reservation state belongs to one user: binds the pending confirmation (or clears it with nulls). */
+    public void applyPendingAction(String actionId, String owner) { pendingAction = actionId; userRef = owner; }
+    /** Non-hotel choices (for example, reservations to cancel) offered in this answer. */
+    public void offerOptions(List<AiConversationContext.Option> choices) { overriddenOptions = List.copyOf(choices); }
+
+    /** Dates given by the user. Validation happens when a tool uses them. */
+    public void applyStay(LocalDate in, LocalDate out) {
+        checkIn = in == null ? null : in.toString();
+        checkOut = out == null ? null : out.toString();
+    }
+
+    /** Selects a hotel only if a tool result of this conversation verified it. */
+    public boolean selectHotel(UUID id) {
+        if (id == null || !hotels.containsKey(id)) return false;
+        if (!id.equals(selectedHotel)) { quotedRoom = null; quotedRoomNumber = null; }
+        selectedHotel = id;
+        return true;
+    }
+
+    /** Explicitly records what the next answer asks for (replaces the computed default). */
+    public void ask(List<String> fields) { awaiting = List.copyOf(fields); awaitingSet = true; }
+
+    /** Hotels listed in this answer, or the previous listing when this turn listed none. */
+    public List<AiConversationContext.Option> options() {
+        if (overriddenOptions != null) return overriddenOptions;
+        if (cards.isEmpty()) return previousOptions;
+        return cards.values().stream().map(card -> new AiConversationContext.Option(card.id(), card.name(), card.city()))
+                .limit(AiConversationContext.MAX_OPTIONS).toList();
+    }
+
+    /** Hotels of this answer that were available for the requested stay; the previous listing otherwise. */
+    public List<AiConversationContext.Option> availableOptions() {
+        if (cards.isEmpty() || !availabilityChecked) return options();
+        return cards.values().stream().filter(card -> card.availability() == AiCatalogData.Availability.AVAILABLE)
+                .map(card -> new AiConversationContext.Option(card.id(), card.name(), card.city())).toList();
+    }
+
+    /** Stay criteria still unknown: "dates" and/or "guests". */
+    public List<String> pendingFields() {
+        var fields = new ArrayList<String>();
+        if (checkIn == null || checkOut == null) fields.add("dates");
+        if (guests == null) fields.add("guests");
+        return fields;
     }
 
     /** Criteria block for the system prompt. Data, not instructions; no prices. */
@@ -266,6 +362,10 @@ public final class AiToolSession {
         long nights = ChronoUnit.DAYS.between(LocalDate.parse(stay.in), LocalDate.parse(stay.out));
         BigDecimal total = room.pricePerNight().multiply(BigDecimal.valueOf(nights));
         rooms(hotelId, List.of(room));
+        quotedRoom = room.id();
+        quotedRoomNumber = safe(room.number(), 40);
+        lastQuote = new VerifiedQuote(hotelId, hotels.get(hotelId).name(), room.id(), quotedRoomNumber, LocalDate.parse(stay.in),
+                LocalDate.parse(stay.out), stay.guests, room.pricePerNight(), total, room.currency(), !within.isEmpty());
         amounts.add(total.stripTrailingZeros());
         card(hotelId, AiCatalogData.Availability.AVAILABLE, List.of(room), true);
         quotes.add(new Quote(hotels.get(hotelId).name(), safe(room.number(), 40), room.pricePerNight().toPlainString(),

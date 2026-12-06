@@ -9,7 +9,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const url = new URL(request.url, globalThis.location.origin);
   const apiPath = `${base.pathname.replace(/\/$/, '')}/api/`;
   const publicChat = (request.method === 'POST' && url.pathname === `${apiPath}v1/ai/chat`)
-    || (request.method === 'GET' && url.pathname === `${apiPath}v1/ai/conversations/current`);
+    || (request.method === 'GET' && url.pathname === `${apiPath}v1/ai/conversations/current`)
+    // AiChatService adds the JWT itself (guests only) and handles 401 without logging out.
+    || (request.method === 'POST' && url.pathname.startsWith(`${apiPath}v1/ai/actions/`) && url.pathname.endsWith('/confirm'));
   if (url.origin !== base.origin || !url.pathname.startsWith(apiPath)
     || publicChat
     || ['login', 'register'].some(action => url.pathname.replace(/\/$/, '') === `${apiPath}v1/auth/${action}`)) return next(request);

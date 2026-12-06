@@ -65,8 +65,8 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "guests no puede superar " + ReservationLimits.MAX_GUESTS + " por reserva");
         }
-        if (request.checkIn().isBefore(LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkIn no puede ser anterior a hoy UTC");
+        if (request.checkIn().isBefore(ReservationLimits.businessDate(clock.instant()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checkIn no puede ser anterior a hoy (hora de Peru)");
         }
         if (!users.existsByIdAndStatus(guestUserId, ACTIVE_STATUS)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -101,6 +101,45 @@ public class ReservationService {
                 room.getCurrency());
 
         return toView(reservations.save(reservation));
+    }
+
+    /**
+     * Creates the reservation only if the server-computed total still equals the total the user confirmed.
+     * Runs in one transaction with the room row locked by {@link #create}: a changed price rolls everything back.
+     */
+    @Transactional
+    public ReservationView createQuoted(UUID guestUserId, CreateReservationRequest request,
+            BigDecimal expectedTotal, String expectedCurrency) {
+        ReservationView created = create(guestUserId, request);
+        if (expectedTotal == null || created.totalAmount().compareTo(expectedTotal) != 0
+                || !created.currency().equals(expectedCurrency)) {
+            throw new QuoteChangedException();
+        }
+        return created;
+    }
+
+    /** Thrown inside the booking transaction when the confirmed total no longer matches; forces a rollback. */
+    public static final class QuoteChangedException extends ResponseStatusException {
+        public QuoteChangedException() { super(HttpStatus.CONFLICT, "el precio cambio"); }
+    }
+
+    /**
+     * Cancels an unpaid reservation owned by the user. Paid (CONFIRMED) reservations are not cancellable here: there is
+     * no refund policy yet. Locks room then reservation, the same order as payments, so both serialize.
+     */
+    @Transactional
+    public UserReservationView cancelOwnPending(UUID guestUserId, UUID reservationId) {
+        UUID roomId = reservations.findOwnedRoomId(reservationId, guestUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        rooms.findForPayment(roomId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        ReservationEntity reservation = reservations.findOwnedForUpdate(reservationId, guestUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!PENDING_PAYMENT_STATUS.equals(reservation.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "solo se cancelan reservas pendientes de pago");
+        }
+        reservation.cancel(clock.instant());
+        reservations.flush();
+        return findOwn(guestUserId, reservationId);
     }
 
     @Transactional(readOnly = true)

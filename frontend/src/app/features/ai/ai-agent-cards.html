@@ -1,0 +1,43 @@
+@if (action(); as card) {
+  <article class="action-card" [class.cancel]="card.type === 'CANCEL'" [attr.aria-label]="card.type === 'CREATE' ? 'Confirmación de reserva' : 'Confirmación de cancelación'">
+    <h3>{{ card.type === 'CREATE' ? 'Confirma tu reserva' : 'Confirma la cancelación' }}</h3>
+    <dl>
+      <div><dt>Hotel</dt><dd>{{ card.hotelName }}</dd></div>
+      <div><dt>Habitación</dt><dd>{{ card.roomNumber }}</dd></div>
+      <div><dt>Fechas</dt><dd>{{ card.checkIn }} → {{ card.checkOut }} ({{ card.nights }} {{ card.nights === 1 ? 'noche' : 'noches' }})</dd></div>
+      <div><dt>Huéspedes</dt><dd>{{ card.guests }}</dd></div>
+      <div><dt>Precio por noche</dt><dd>{{ card.pricePerNight }} {{ card.currency }}</dd></div>
+      <div class="total"><dt>Total</dt><dd>{{ card.total }} {{ card.currency }}</dd></div>
+    </dl>
+    @if (card.type === 'CREATE') {
+      <p class="note">Se creará pendiente de pago: tendrás 15 minutos para pagar. Antes de crearla se comprueban de nuevo disponibilidad y precio.</p>
+    } @else { <p class="note">La reserva pendiente de pago se cancelará y la habitación quedará libre.</p> }
+    @if (!closed()) {
+      <button type="button" class="confirm" [disabled]="confirming()" (click)="confirm()">
+        {{ confirming() ? 'Procesando…' : card.type === 'CREATE' ? 'Confirmar reserva' : 'Cancelar reserva' }}
+      </button>
+      <p class="note">Confirmación válida hasta las {{ card.expiresAt | date:'HH:mm' }}.</p>
+    }
+    @if (result(); as outcome) {
+      <p class="outcome" [class.done]="outcome.status === 'DONE'" role="status">{{ outcome.message }}</p>
+    }
+    @if (error()) { <p class="outcome" role="alert">{{ error() }}</p> }
+  </article>
+}
+@if (reservations(); as items) {
+  <ul class="reservations" aria-label="Tus reservas">
+    @for (item of items; track item.id) {
+      <li>
+        <strong>{{ item.hotelName }}</strong> · Habitación {{ item.roomNumber }}
+        <span>{{ item.checkIn }} → {{ item.checkOut }} · {{ item.guests }} huéspedes · {{ item.total }} {{ item.currency }}</span>
+        <span class="badge">{{ item.holdExpired ? 'Plazo de pago vencido' : status[item.status] }}</span>
+        <a [routerLink]="['/my-reservations', item.id]">Ver reserva</a>
+      </li>
+    }
+  </ul>
+}
+@if (allLinks().length) {
+  <nav class="links" aria-label="Accesos relacionados">
+    @for (link of allLinks(); track link.path) { <a [routerLink]="link.path">{{ link.label }} <span aria-hidden="true">→</span></a> }
+  </nav>
+}

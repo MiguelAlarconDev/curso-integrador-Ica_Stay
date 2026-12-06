@@ -83,7 +83,8 @@ class GroqClientTest {
     void httpErrorsAreSanitized(int status) {
         when(response.statusCode()).thenReturn(status);
         when(response.body()).thenReturn("private upstream details");
-        assertFailure(status == 429 || status == 503 ? 503 : status == 408 || status == 504 ? 504 : 502);
+        // 429 is surfaced as 429 + Retry-After since 04.3 (see AiRateLimitTest).
+        assertFailure(status == 429 ? 429 : status == 503 ? 503 : status == 408 || status == 504 ? 504 : 502);
     }
 
     @Test

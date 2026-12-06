@@ -20,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 public class AiCatalogTools {
     public static final String SOURCE = "icastay-tools-v1";
     public static final int MAX_CALLS = 6;
-    public static final ZoneId LIMA = ZoneId.of("America/Lima");
+    public static final ZoneId LIMA = pe.edu.utp.icastay.reservation.ReservationLimits.BUSINESS_ZONE;
     static final Set<String> NAMES = Set.of("search_hotels", "get_hotel_details", "get_room_types",
             "check_availability", "calculate_price");
 

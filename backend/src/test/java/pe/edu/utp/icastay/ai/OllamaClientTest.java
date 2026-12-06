@@ -82,7 +82,7 @@ class OllamaClientTest {
     void httpErrorsAreSanitized(int status) {
         when(response.statusCode()).thenReturn(status);
         when(response.body()).thenReturn("private upstream details");
-        assertFailure(status == 429 || status == 503 ? 503 : 502);
+        assertFailure(status == 429 ? 429 : status == 503 ? 503 : 502);
     }
 
     @Test

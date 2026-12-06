@@ -57,7 +57,7 @@ public class RoomService {
             start = java.time.LocalDate.parse(checkIn);
             end = java.time.LocalDate.parse(checkOut);
         } catch (java.time.DateTimeException | IllegalArgumentException exception) { throw invalid("fechas invalidas"); }
-        if (start.isBefore(now.atZone(java.time.ZoneOffset.UTC).toLocalDate()) || !end.isAfter(start)) throw invalid("rango de fechas invalido");
+        if (start.isBefore(pe.edu.utp.icastay.reservation.ReservationLimits.businessDate(now)) || !end.isAfter(start)) throw invalid("rango de fechas invalido");
         if (hotels.findActive(hotelId).isEmpty()) return Optional.empty();
         return Optional.of(rooms.findAvailable(hotelId, start, end, guests, now, pageable).stream().map(this::toView).toList());
     }

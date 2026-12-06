@@ -35,6 +35,8 @@ icastay:
     groq-api-key: ${GROQ_API_KEY:}
     groq-model: ${GROQ_MODEL:}
     tools-enabled: ${AI_TOOLS_ENABLED:true}
+    # Assistant reservation writes (confirm/cancel cards). Off until QA approves.
+    reservation-writes-enabled: ${AI_RESERVATION_WRITES_ENABLED:false}
     session:
       signing-key: ${AI_SESSION_SIGNING_KEY:}
       secure: ${AI_SESSION_COOKIE_SECURE:true}

@@ -152,7 +152,8 @@ class GroqToolCallingTest {
     }
 
     @Test void providerErrorsKeepSanitizedStatuses() {
-        reply(429, "{\"error\":\"rate secret\"}");
+        // 429 (with its local cooldown) is covered by AiRateLimitTest; 503 stays a sanitized 503.
+        reply(503, "{\"error\":\"rate secret\"}");
         var failure = assertThrows(ResponseStatusException.class, () -> client.chatWithTools("hoteles", List.of(), tools.newSession()));
         assertEquals(503, failure.getStatusCode().value());
         assertFalse(failure.getReason().contains("secret"));

@@ -22,6 +22,8 @@ public final class AiAgentIndexes {
                 AiReservationAction.COLLECTION, List.of(
                         new Index().on("ownerReference", Direction.ASC).on("conversationId", Direction.ASC)
                                 .on("userId", Direction.ASC).on("status", Direction.ASC).named("owner_conversation_user_status"),
-                        new Index().on("retainUntil", Direction.ASC).expire(Duration.ZERO).named("retain_until_ttl")));
+                        new Index().on("retainUntil", Direction.ASC).expire(Duration.ZERO).named("retain_until_ttl"),
+                        // 04.4.3 recovery sweep of EXECUTING actions.
+                        new Index().on("status", Direction.ASC).on("executingAt", Direction.ASC).named("status_executing_at")));
     }
 }

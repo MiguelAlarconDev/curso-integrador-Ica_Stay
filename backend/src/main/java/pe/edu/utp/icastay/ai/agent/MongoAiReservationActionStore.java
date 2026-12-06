@@ -68,6 +68,28 @@ public class MongoAiReservationActionStore implements AiReservationActionStore {
                 new Update().set("status", AiReservationAction.Status.STALE).set("outcome", "NEW_CONVERSATION"), AiReservationAction.class);
     }
 
+    @Override
+    public void recover(String id, String reservationId, Instant now) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(id).and("status")
+                        .in(AiReservationAction.Status.PENDING, AiReservationAction.Status.EXECUTING)),
+                new Update().set("status", AiReservationAction.Status.DONE).set("reservationId", reservationId)
+                        .set("outcome", "RECOVERED").set("completedAt", now), AiReservationAction.class);
+    }
+
+    @Override
+    public java.util.List<AiReservationAction> staleExecuting(Instant staleBefore, int limit) {
+        return mongo.find(Query.query(Criteria.where("status").is(AiReservationAction.Status.EXECUTING)
+                .and("executingAt").lt(staleBefore)).limit(limit), AiReservationAction.class);
+    }
+
+    @Override
+    public boolean releaseStale(String id, Instant staleBefore) {
+        return mongo.updateFirst(Query.query(Criteria.where("_id").is(id).and("status").is(AiReservationAction.Status.EXECUTING)
+                        .and("executingAt").lt(staleBefore)),
+                new Update().set("status", AiReservationAction.Status.PENDING).unset("executingAt"), AiReservationAction.class)
+                .getModifiedCount() == 1;
+    }
+
     static Query scope(String id, String owner, String conversationId, String userId) {
         if (id == null || owner == null || conversationId == null || userId == null) throw new IllegalArgumentException("Ámbito inválido");
         return Query.query(Criteria.where("_id").is(id).and("schemaVersion").is(AiReservationAction.SCHEMA_VERSION)

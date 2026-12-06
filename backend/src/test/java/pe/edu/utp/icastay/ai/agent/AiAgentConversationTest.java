@@ -199,7 +199,7 @@ class AiAgentConversationTest {
 
         var reservationId = UUID.randomUUID();
         when(reservations.listOwn(eq(guest.id()), eq(0))).thenReturn(new UserReservationPage(List.of(), 0, 20, 0, 0));
-        when(reservations.createQuoted(eq(guest.id()), any(), any(), any())).thenReturn(new ReservationView(reservationId, guest.id(),
+        when(reservations.createQuoted(eq(guest.id()), any(), any(), any(), any())).thenReturn(new ReservationView(reservationId, guest.id(),
                 ROOM_101, LocalDate.of(2030, 1, 2), LocalDate.of(2030, 1, 4), 4, "PENDING_PAYMENT", START.plusSeconds(900),
                 new BigDecimal("150.00"), new BigDecimal("300.00"), "PEN"));
         when(reservations.findOwn(guest.id(), reservationId)).thenReturn(view(reservationId, "PENDING_PAYMENT"));
@@ -208,13 +208,13 @@ class AiAgentConversationTest {
         assertEquals(reservationId.toString(), done.reservationId());
         assertEquals("/my-reservations/" + reservationId, done.links().getFirst().path());
         verify(reservations).createQuoted(guest.id(), new CreateReservationRequest(ROOM_101, LocalDate.of(2030, 1, 2),
-                LocalDate.of(2030, 1, 4), 4), new BigDecimal("300.00"), "PEN");
+                LocalDate.of(2030, 1, 4), 4), new BigDecimal("300.00"), "PEN", UUID.fromString(action.id()));
 
         // Idempotent: the same confirmation returns the same reservation and never books twice.
         var again = agent.confirm(action.id(), actor(guest, session));
         assertEquals(AiAgentData.Outcome.DONE, again.status());
         assertEquals(reservationId.toString(), again.reservationId());
-        verify(reservations, times(1)).createQuoted(any(), any(), any(), any());
+        verify(reservations, times(1)).createQuoted(any(), any(), any(), any(), any());
     }
 
     @Test void concurrentConfirmationsBookOnce() throws Exception {
@@ -223,7 +223,7 @@ class AiAgentConversationTest {
         var reservationId = UUID.randomUUID();
         var calls = new AtomicInteger();
         var release = new CountDownLatch(1);
-        when(reservations.createQuoted(any(), any(), any(), any())).thenAnswer(invocation -> {
+        when(reservations.createQuoted(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
             calls.incrementAndGet();
             release.await(5, TimeUnit.SECONDS);
             return new ReservationView(reservationId, guest.id(), ROOM_101, LocalDate.of(2030, 1, 2), LocalDate.of(2030, 1, 4), 4,
@@ -246,7 +246,7 @@ class AiAgentConversationTest {
     @Test void changedPriceOrAvailabilityRequiresANewConfirmation() {
         var first = prepareBooking().action();
         when(reservations.listOwn(eq(guest.id()), eq(0))).thenReturn(new UserReservationPage(List.of(), 0, 20, 0, 0));
-        when(reservations.createQuoted(any(), any(), any(), any())).thenThrow(new ReservationService.QuoteChangedException());
+        when(reservations.createQuoted(any(), any(), any(), any(), any())).thenThrow(new ReservationService.QuoteChangedException());
         var changed = agent.confirm(first.id(), actor(guest, session));
         assertEquals(AiAgentData.Outcome.PRICE_CHANGED, changed.status());
         assertEquals(AiAgentData.Outcome.STALE, agent.confirm(first.id(), actor(guest, session)).status(), "Never retried silently");
@@ -255,7 +255,7 @@ class AiAgentConversationTest {
         assertNotEquals(first.id(), second.id());
         reset(reservations);
         when(reservations.listOwn(eq(guest.id()), eq(0))).thenReturn(new UserReservationPage(List.of(), 0, 20, 0, 0));
-        when(reservations.createQuoted(any(), any(), any(), any())).thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT));
+        when(reservations.createQuoted(any(), any(), any(), any(), any())).thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT));
         assertEquals(AiAgentData.Outcome.UNAVAILABLE, agent.confirm(second.id(), actor(guest, session)).status());
     }
 
@@ -264,13 +264,12 @@ class AiAgentConversationTest {
         var second = say("quiero reservar", guest).action(); // hotel already selected: card directly
         assertEquals(AiAgentData.Outcome.STALE, agent.confirm(first.id(), actor(guest, session)).status(), "Only the newest card is valid");
 
-        when(reservations.listOwn(eq(guest.id()), eq(0))).thenThrow(new IllegalStateException("db down"))
-                .thenReturn(new UserReservationPage(List.of(), 0, 20, 0, 0));
+        when(reservations.createQuoted(any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("db down"));
         var retry = agent.confirm(second.id(), actor(guest, session));
         assertEquals(AiAgentData.Outcome.RETRY, retry.status());
         now.set(START.plus(AiReservationAgent.CONFIRMATION_TTL).plusSeconds(1));
         assertEquals(AiAgentData.Outcome.EXPIRED, agent.confirm(second.id(), actor(guest, session)).status());
-        verify(reservations, never()).createQuoted(any(), any(), any(), any());
+        verify(reservations, times(1)).createQuoted(any(), any(), any(), any(), any());
     }
 
     @Test void cancellationOfAnUnpaidReservation() {
@@ -285,10 +284,10 @@ class AiAgentConversationTest {
         assertEquals(AiReservationAction.Type.CANCEL, card.action().type());
         assertEquals(reservationId.toString(), card.action().reservationId());
         when(reservations.findOwn(guest.id(), reservationId)).thenReturn(view(reservationId, "PENDING_PAYMENT"));
-        when(reservations.cancelOwnPending(guest.id(), reservationId)).thenReturn(view(reservationId, "CANCELLED"));
+        when(reservations.cancelOwnPending(guest.id(), reservationId, UUID.fromString(card.action().id()))).thenReturn(view(reservationId, "CANCELLED"));
         var done = agent.confirm(card.action().id(), actor(guest, session));
         assertEquals(AiAgentData.Outcome.DONE, done.status());
-        verify(reservations).cancelOwnPending(guest.id(), reservationId);
+        verify(reservations).cancelOwnPending(guest.id(), reservationId, UUID.fromString(card.action().id()));
 
         when(reservations.listOwn(guest.id(), 0)).thenReturn(new UserReservationPage(List.of(paid), 0, 20, 1, 1));
         assertTrue(say("cancelar mi reserva", guest).answer().contains("pagadas no se cancelan"));

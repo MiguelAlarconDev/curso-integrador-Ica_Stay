@@ -587,3 +587,33 @@ Contexto: producción confirma 0 errores 429, persistencia MongoDB y 75 % de con
   suites en el informe de la entrega.
 - Límites: el límite de 150 palabras depende del modelo (solo instrucción); no se cambió el modelo ni se
   activaron escrituras.
+
+## 04.4.3 — Cierre de seguridad e idempotencia del agente de reservas
+
+Corrige los bloqueantes de la auditoría final (recuperación heurística sin pruebas y MongoDB sin probar).
+
+- PostgreSQL es la fuente de verdad: Flyway `V5__ai_reservation_operations.sql` crea
+  `ai_reservation_operations(action_id PK, operation CREATE|CANCEL, guest_user_id, reservation_id, created_at)`
+  con FKs y único `(reservation_id, operation)`. Tabla nueva: no altera `reservations` ni filas existentes.
+- `ReservationService.createQuoted(..., actionId)` y `cancelOwnPending(..., actionId)` insertan la clave en la
+  misma transacción que la escritura. La clave se lee después de bloquear la habitación (y la reserva al
+  cancelar), así que ejecuciones concurrentes de la misma clave se serializan y la posterior devuelve el
+  resultado confirmado. Un precio cambiado revierte también la clave. Misma clave de otro usuario u otra
+  operación: 409.
+- Eliminada la recuperación heurística (habitación, fechas, huéspedes, timestamps). La recuperación usa solo
+  la clave, por lo que el desfase de relojes entre servidores no influye.
+- Recuperación de EXECUTING: al pulsar de nuevo (EXECUTING o PENDING liberado) el agente consulta la clave y
+  marca DONE (`RECOVERED`); además `AiReservationRecovery` (programada, solo con el flag activo) revisa cada
+  60 s las acciones EXECUTING con más de 2 min: DONE si la clave existe, PENDING si no (nunca escribe en SQL).
+- Índice nuevo en el plan de MongoDB: `status_executing_at` (barrido).
+- Sin cambios en autenticación (JWT USER + cookie + Origin), confirmación explícita, revalidación ni flag
+  (`AI_RESERVATION_WRITES_ENABLED=false` por defecto; el barrido tampoco actúa con el flag apagado).
+- Pruebas: `AiReservationIdempotencyIntegrationTest` (PostgreSQL real + MongoDB real si
+  `ICASTAY_TEST_MONGODB_URI`): caída tras commit SQL antes de MongoDB, reinicio, barrido, caída antes del
+  commit, 8 confirmaciones concurrentes, 8 ejecuciones directas con la misma clave, cancelación idempotente,
+  rollback de la clave y desfase de relojes (1999/2100 frente a reloj de aplicación 2030).
+  `MongoAiReservationActionStoreIntegrationTest` (MongoDB 9.0 aislado en 127.0.0.1:27028): `findAndModify`
+  con 16 hilos, aislamiento por propietario/conversación/usuario, transiciones, barrido condicional e índices
+  TTL aceptados por el servidor y usados por la consulta. `ReservationAgentRulesTest` amplía los casos.
+- Pendiente de despliegue: aplicar V5 en producción (Flyway al arrancar) y crear en Atlas los índices de
+  `AiAgentIndexes` antes de activar el flag.

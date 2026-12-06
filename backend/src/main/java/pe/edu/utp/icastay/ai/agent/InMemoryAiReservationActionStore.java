@@ -60,6 +60,31 @@ public class InMemoryAiReservationActionStore implements AiReservationActionStor
                 ? action.with(AiReservationAction.Status.STALE, null, "NEW_CONVERSATION", null, null) : action);
     }
 
+    @Override
+    public void recover(String id, String reservationId, Instant now) {
+        actions.computeIfPresent(id, (key, action) -> action.status() == AiReservationAction.Status.PENDING
+                || action.status() == AiReservationAction.Status.EXECUTING
+                ? action.with(AiReservationAction.Status.DONE, reservationId, "RECOVERED", action.executingAt(), now) : action);
+    }
+
+    @Override
+    public java.util.List<AiReservationAction> staleExecuting(Instant staleBefore, int limit) {
+        return actions.values().stream().filter(action -> action.status() == AiReservationAction.Status.EXECUTING
+                && action.executingAt() != null && action.executingAt().isBefore(staleBefore)).limit(limit).toList();
+    }
+
+    @Override
+    public boolean releaseStale(String id, Instant staleBefore) {
+        var released = new boolean[1];
+        actions.computeIfPresent(id, (key, action) -> {
+            if (action.status() != AiReservationAction.Status.EXECUTING || action.executingAt() == null
+                    || !action.executingAt().isBefore(staleBefore)) return action;
+            released[0] = true;
+            return action.with(AiReservationAction.Status.PENDING, null, null, null, null);
+        });
+        return released[0];
+    }
+
     private Optional<AiReservationAction> transition(String id, String owner, String conversationId, String userId,
             java.util.function.Predicate<AiReservationAction> allowed,
             java.util.function.UnaryOperator<AiReservationAction> next) {

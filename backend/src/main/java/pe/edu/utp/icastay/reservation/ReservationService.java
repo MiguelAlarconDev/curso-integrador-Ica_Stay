@@ -103,19 +103,50 @@ public class ReservationService {
         return toView(reservations.save(reservation));
     }
 
+    /** Operation recorded in PostgreSQL for an assistant confirmation (04.4.3). */
+    public record AiOperation(UUID reservationId, UUID guestUserId, String operation) {}
+
     /**
      * Creates the reservation only if the server-computed total still equals the total the user confirmed.
-     * Runs in one transaction with the room row locked by {@link #create}: a changed price rolls everything back.
+     * Idempotent by {@code actionId}: the key is inserted in the same transaction as the reservation (primary key in
+     * ai_reservation_operations), so a repeated or recovered confirmation returns the reservation it already created.
+     * The room row is locked before the key is read, so concurrent executions of one key serialize and the later one
+     * sees the committed key. A changed price rolls everything back, key included.
      */
     @Transactional
     public ReservationView createQuoted(UUID guestUserId, CreateReservationRequest request,
-            BigDecimal expectedTotal, String expectedCurrency) {
+            BigDecimal expectedTotal, String expectedCurrency, UUID actionId) {
+        if (actionId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "clave de idempotencia requerida");
+        if (request.roomId() != null) rooms.findForPayment(request.roomId());
+        var applied = aiOperation(actionId, guestUserId, "CREATE");
+        if (applied.isPresent()) {
+            return reservations.findById(applied.get().reservationId()).map(this::toView)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "operacion inconsistente"));
+        }
         ReservationView created = create(guestUserId, request);
         if (expectedTotal == null || created.totalAmount().compareTo(expectedTotal) != 0
                 || !created.currency().equals(expectedCurrency)) {
             throw new QuoteChangedException();
         }
+        reservations.flush();
+        reservations.insertAiOperation(actionId, "CREATE", guestUserId, created.id());
         return created;
+    }
+
+    /** Whether an assistant operation was applied (committed) in PostgreSQL; the source of truth after a crash. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<AiOperation> findAiOperation(UUID actionId) {
+        return reservations.findAiOperation(actionId).stream().findFirst()
+                .map(row -> new AiOperation((UUID) row[0], (UUID) row[1], (String) row[2]));
+    }
+
+    /** Applied operation of this key; another user or another operation type under the same key is a conflict. */
+    private java.util.Optional<AiOperation> aiOperation(UUID actionId, UUID guestUserId, String operation) {
+        var applied = findAiOperation(actionId);
+        if (applied.isPresent() && (!applied.get().guestUserId().equals(guestUserId) || !operation.equals(applied.get().operation()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "clave de idempotencia en uso");
+        }
+        return applied;
     }
 
     /** Thrown inside the booking transaction when the confirmed total no longer matches; forces a rollback. */
@@ -128,17 +159,27 @@ public class ReservationService {
      * no refund policy yet. Locks room then reservation, the same order as payments, so both serialize.
      */
     @Transactional
-    public UserReservationView cancelOwnPending(UUID guestUserId, UUID reservationId) {
+    public UserReservationView cancelOwnPending(UUID guestUserId, UUID reservationId, UUID actionId) {
+        if (actionId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "clave de idempotencia requerida");
         UUID roomId = reservations.findOwnedRoomId(reservationId, guestUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         rooms.findForPayment(roomId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         ReservationEntity reservation = reservations.findOwnedForUpdate(reservationId, guestUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // Idempotent by actionId (read after both locks): a repeated or recovered confirmation is not a conflict.
+        var applied = aiOperation(actionId, guestUserId, "CANCEL");
+        if (applied.isPresent()) {
+            if (!applied.get().reservationId().equals(reservationId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "clave de idempotencia en uso");
+            }
+            return findOwn(guestUserId, reservationId);
+        }
         if (!PENDING_PAYMENT_STATUS.equals(reservation.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "solo se cancelan reservas pendientes de pago");
         }
         reservation.cancel(clock.instant());
         reservations.flush();
+        reservations.insertAiOperation(actionId, "CANCEL", guestUserId, reservationId);
         return findOwn(guestUserId, reservationId);
     }
 

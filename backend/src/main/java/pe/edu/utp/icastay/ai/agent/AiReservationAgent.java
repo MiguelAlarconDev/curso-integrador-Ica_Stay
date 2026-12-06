@@ -236,8 +236,16 @@ public class AiReservationAgent {
                 case DONE -> { return done(existing, existing.reservationId(), actor); }
                 case STALE -> { return result(AiAgentData.Outcome.STALE, "Esta propuesta ya no es válida: fue reemplazada o cambió. Usa la tarjeta más reciente.", existing); }
                 case FAILED -> { return result(AiAgentData.Outcome.REJECTED, rejection(existing.outcome()), existing); }
-                case PENDING -> { return result(AiAgentData.Outcome.EXPIRED, "La confirmación venció. Pide de nuevo la reserva para ver datos actualizados.", existing); }
+                case PENDING -> {
+                    // Released after an ambiguous failure: PostgreSQL may still have committed it.
+                    var recovered = recoverCommitted(existing, actor);
+                    if (recovered.isPresent()) return recovered.get();
+                    return result(AiAgentData.Outcome.EXPIRED, "La confirmación venció. Pide de nuevo la reserva para ver datos actualizados.", existing);
+                }
                 case EXECUTING -> {
+                    // A previous execution may have committed in PostgreSQL and stopped before updating MongoDB.
+                    var recovered = recoverCommitted(existing, actor);
+                    if (recovered.isPresent()) return recovered.get();
                     claimed = store.reclaim(id, actor.owner(), actor.conversationId(), actor.userRef(), now.minus(STALE_EXECUTION), now);
                     if (claimed.isEmpty()) return result(AiAgentData.Outcome.IN_PROGRESS, "La operación se está procesando. Revisa Mis reservas en unos segundos.", existing);
                     LOG.info("AI_AGENT operation=CONFIRM result=RECLAIMED");
@@ -248,20 +256,19 @@ public class AiReservationAgent {
     }
 
     private AiAgentData.ConfirmResult execute(AiReservationAction action, Actor actor) {
-        var now = clock.instant();
+        // Idempotency key shared with PostgreSQL (ai_reservation_operations, same transaction as the write): a repeated,
+        // reclaimed or concurrent execution returns what the first one committed instead of writing again.
+        var key = UUID.fromString(action.id());
         try {
-            // Idempotency across stores: a previous attempt may have committed in PostgreSQL before MongoDB was updated.
-            var previous = alreadyApplied(action, actor);
-            if (previous.isPresent()) { finish(action, AiReservationAction.Status.DONE, previous.get(), "RECONCILED"); return done(action, previous.get(), actor); }
             if (action.type() == AiReservationAction.Type.CANCEL) {
-                reservations.cancelOwnPending(actor.userId(), UUID.fromString(action.reservationId()));
+                reservations.cancelOwnPending(actor.userId(), UUID.fromString(action.reservationId()), key);
                 finish(action, AiReservationAction.Status.DONE, action.reservationId(), "CANCELLED");
                 LOG.info("AI_AGENT operation=CANCEL result=DONE");
                 return done(action, action.reservationId(), actor);
             }
             var created = reservations.createQuoted(actor.userId(), new CreateReservationRequest(UUID.fromString(action.roomId()),
                     LocalDate.parse(action.checkIn()), LocalDate.parse(action.checkOut()), action.guests()),
-                    new BigDecimal(action.total()), action.currency());
+                    new BigDecimal(action.total()), action.currency(), key);
             finish(action, AiReservationAction.Status.DONE, created.id().toString(), "CREATED");
             LOG.info("AI_AGENT operation=CREATE result=DONE");
             return done(action, created.id().toString(), actor);
@@ -290,16 +297,57 @@ public class AiReservationAgent {
         }
     }
 
-    private Optional<String> alreadyApplied(AiReservationAction action, Actor actor) {
-        if (action.type() == AiReservationAction.Type.CANCEL) {
-            var current = reservations.findOwn(actor.userId(), UUID.fromString(action.reservationId()));
-            return "CANCELLED".equals(current.status()) ? Optional.of(action.reservationId()) : Optional.empty();
+    /**
+     * Committed operation of this action in PostgreSQL, looked up only by its persistent key (no timestamps, rooms or
+     * dates, so clock skew between servers is irrelevant). Empty when not applied or PostgreSQL is unavailable.
+     */
+    private Optional<String> committed(AiReservationAction action, UUID guestUserId) {
+        try {
+            return reservations.findAiOperation(UUID.fromString(action.id()))
+                    .filter(op -> guestUserId == null || op.guestUserId().equals(guestUserId))
+                    .filter(op -> op.operation().equals(action.type().name()))
+                    .map(op -> op.reservationId().toString());
+        } catch (RuntimeException unavailable) {
+            LOG.warn("AI_AGENT operation=RECOVER result=UNAVAILABLE");
+            return Optional.empty();
         }
-        return reservations.listOwn(actor.userId(), 0).content().stream().filter(item -> item.roomId().toString().equals(action.roomId())
-                        && item.checkIn().toString().equals(action.checkIn()) && item.checkOut().toString().equals(action.checkOut())
-                        && item.guests() == action.guests() && !"CANCELLED".equals(item.status())
-                        && item.createdAt() != null && !item.createdAt().isBefore(action.createdAt()))
-                .map(item -> item.id().toString()).findFirst();
+    }
+
+    private Optional<AiAgentData.ConfirmResult> recoverCommitted(AiReservationAction action, Actor actor) {
+        var reservationId = committed(action, actor.userId());
+        if (reservationId.isEmpty()) return Optional.empty();
+        try { store.recover(action.id(), reservationId.get(), clock.instant()); }
+        catch (RuntimeException unavailable) { LOG.warn("AI_AGENT operation=RECOVER result=STORE_UNAVAILABLE"); }
+        LOG.info("AI_AGENT operation=CONFIRM result=RECOVERED");
+        return Optional.of(done(action, reservationId.get(), actor));
+    }
+
+    /**
+     * Recovery sweep after restarts (04.4.3): EXECUTING actions idle for longer than STALE_EXECUTION become DONE when
+     * PostgreSQL has their key, or PENDING otherwise (nothing was committed; the card can be confirmed again while it
+     * is valid). Never writes to PostgreSQL. Returns how many actions changed.
+     */
+    public int recoverStale() {
+        if (!writesEnabled) return 0;
+        var now = clock.instant();
+        var staleBefore = now.minus(STALE_EXECUTION);
+        int changed = 0;
+        try {
+            for (var action : store.staleExecuting(staleBefore, 50)) {
+                List<String> applied;
+                try {
+                    applied = reservations.findAiOperation(UUID.fromString(action.id()))
+                            .filter(op -> op.operation().equals(action.type().name()))
+                            .map(op -> List.of(op.reservationId().toString())).orElse(List.of());
+                } catch (RuntimeException unavailable) { continue; } // Unknown: never release without an answer.
+                if (!applied.isEmpty()) { store.recover(action.id(), applied.getFirst(), now); changed++; }
+                else if (store.releaseStale(action.id(), staleBefore)) changed++;
+            }
+        } catch (RuntimeException unavailable) {
+            LOG.warn("AI_AGENT operation=RECOVERY_SWEEP result=UNAVAILABLE");
+        }
+        if (changed > 0) LOG.info("AI_AGENT operation=RECOVERY_SWEEP result=OK changed={}", changed);
+        return changed;
     }
 
     private void finish(AiReservationAction action, AiReservationAction.Status status, String reservationId, String outcome) {

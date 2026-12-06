@@ -30,4 +30,16 @@ public interface AiReservationActionStore {
 
     /** Every PENDING action of a conversation → STALE (the user started a new conversation). Nothing is deleted. */
     void expireConversation(String owner, String conversationId);
+
+    /**
+     * 04.4.3 recovery: PENDING or EXECUTING → DONE when PostgreSQL shows the operation was committed under this action
+     * id. Used when the process stopped between the SQL commit and the MongoDB update.
+     */
+    void recover(String id, String reservationId, Instant now);
+
+    /** Internal sweep only (never exposed to users): EXECUTING actions older than {@code staleBefore}. */
+    java.util.List<AiReservationAction> staleExecuting(Instant staleBefore, int limit);
+
+    /** EXECUTING since before {@code staleBefore} → PENDING (not applied in PostgreSQL); false if it changed meanwhile. */
+    boolean releaseStale(String id, Instant staleBefore);
 }

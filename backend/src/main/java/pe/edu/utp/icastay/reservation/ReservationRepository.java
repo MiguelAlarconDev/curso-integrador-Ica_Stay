@@ -19,6 +19,20 @@ interface ReservationRepository extends JpaRepository<ReservationEntity, UUID> {
     @Query("select r from ReservationEntity r where r.id = :id and r.guestUserId = :guestId")
     Optional<ReservationEntity> findOwnedForUpdate(@Param("id") UUID id, @Param("guestId") UUID guestId);
 
+    /** 04.4.3: idempotency key of an assistant operation, written in the same transaction as the reservation change. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query(value = """
+            insert into ai_reservation_operations(action_id, operation, guest_user_id, reservation_id)
+            values (:actionId, :operation, :guestId, :reservationId)
+            """, nativeQuery = true)
+    int insertAiOperation(@Param("actionId") UUID actionId, @Param("operation") String operation,
+            @Param("guestId") UUID guestId, @Param("reservationId") UUID reservationId);
+
+    /** Rows of [reservation_id, guest_user_id, operation]; at most one (primary key). */
+    @Query(value = "select reservation_id, guest_user_id, operation from ai_reservation_operations where action_id = :actionId",
+            nativeQuery = true)
+    List<Object[]> findAiOperation(@Param("actionId") UUID actionId);
+
     String USER_SELECT = """
             select new pe.edu.utp.icastay.reservation.UserReservationView(
                 r.id, hotel.id, hotel.name, room.id, room.number, r.checkIn, r.checkOut,

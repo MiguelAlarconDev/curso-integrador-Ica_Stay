@@ -20,6 +20,8 @@ import tools.jackson.databind.JsonNode;
  */
 public final class AiToolSession {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AiToolSession.class);
+    /** Hotels checked per availability query before ordering; only MAX_SHOWN_HOTELS are presented. */
+    static final int AVAILABILITY_CANDIDATES = 10, MAX_SHOWN_HOTELS = 3;
     static final int MAX_RESULT_CHARS = 3000, MAX_TOTAL_CHARS = 9000, MAX_CARDS = 5, MAX_NIGHTS = 30, MAX_DAYS_AHEAD = 730,
             MAX_ARGUMENTS = 12;
     private static final Pattern UUID_TEXT = Pattern.compile("(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
@@ -35,7 +37,8 @@ public final class AiToolSession {
 
     private record Known(String name, String city) {}
     private record Details(String address, String description) {}
-    private record Quote(String hotel, String room, String pricePerNight, long nights, String total, String currency, boolean withinBudget) {}
+    private record Quote(String hotel, String room, String pricePerNight, long nights, String total, String currency, boolean withinBudget,
+            String checkIn, String checkOut) {}
 
     /** Last quote computed by calculate_price in this request: real room, dates and server total. */
     public record VerifiedQuote(UUID hotelId, String hotelName, UUID roomId, String roomNumber, LocalDate checkIn,
@@ -150,6 +153,9 @@ public final class AiToolSession {
 
     /** Explicitly records what the next answer asks for (replaces the computed default). */
     public void ask(List<String> fields) { awaiting = List.copyOf(fields); awaitingSet = true; }
+
+    /** After quoting several hotels, no single hotel is chosen: the user picks one before booking. */
+    public void clearSelection() { selectedHotel = null; quotedRoom = null; quotedRoomNumber = null; lastQuote = null; }
 
     /** Hotels listed in this answer, or the previous listing when this turn listed none. */
     public List<AiConversationContext.Option> options() {
@@ -291,17 +297,29 @@ public final class AiToolSession {
             var hotel = tools.reader.hotel(id);
             if (hotel.isEmpty()) return inactive();
             candidates = List.of(hotel.get());
-        } else candidates = tools.reader.search(null, cityArg != null ? cityArg : city, 0, 3).content();
+        } else candidates = tools.reader.search(null, cityArg != null ? cityArg : city, 0, AVAILABILITY_CANDIDATES).content();
         if (cityArg != null) city = cityArg;
-        var hotelsResult = new ArrayList<Map<String, Object>>();
-        var matching = new ArrayList<UUID>();
+        // QA: check every candidate first, then present at most three: within budget, then available, then the rest.
+        record Checked(HotelView hotel, List<RoomView> sorted, List<RoomView> within) {
+            int rank() { return !within.isEmpty() ? 0 : !sorted.isEmpty() ? 1 : 2; }
+        }
+        var checked = new ArrayList<Checked>();
         for (var hotel : candidates) {
-            remember(hotel);
             var available = budget == null ? tools.reader.rooms(hotel.id(), stay.in, stay.out, stay.guests)
                     : tools.reader.availableRooms(hotel.id(), stay.in, stay.out, stay.guests);
             if (available.isEmpty()) continue;
             var sorted = available.get().stream().sorted(Comparator.comparing(RoomView::pricePerNight)).toList();
             var within = budget == null ? sorted : sorted.stream().filter(room -> room.pricePerNight().compareTo(budget) <= 0).toList();
+            checked.add(new Checked(hotel, sorted, within));
+        }
+        checked.sort(Comparator.comparingInt(Checked::rank)); // Stable: keeps catalog order inside each group.
+        var hotelsResult = new ArrayList<Map<String, Object>>();
+        var matching = new ArrayList<UUID>();
+        for (var result : checked.subList(0, Math.min(MAX_SHOWN_HOTELS, checked.size()))) {
+            var hotel = result.hotel();
+            var sorted = result.sorted();
+            var within = result.within();
+            remember(hotel);
             var shown = within.stream().limit(3).toList();
             var state = sorted.isEmpty() ? AiCatalogData.Availability.UNAVAILABLE : AiCatalogData.Availability.AVAILABLE;
             card(hotel.id(), state, shown, true);
@@ -369,7 +387,7 @@ public final class AiToolSession {
         amounts.add(total.stripTrailingZeros());
         card(hotelId, AiCatalogData.Availability.AVAILABLE, List.of(room), true);
         quotes.add(new Quote(hotels.get(hotelId).name(), safe(room.number(), 40), room.pricePerNight().toPlainString(),
-                nights, total.toPlainString(), room.currency(), !within.isEmpty()));
+                nights, total.toPlainString(), room.currency(), !within.isEmpty(), stay.in, stay.out));
         var data = new LinkedHashMap<String, Object>();
         data.put("ok", true);
         data.put("available", true);
@@ -567,7 +585,7 @@ public final class AiToolSession {
         if (city != null) criteria.add(city);
         if (availabilityChecked && checkIn != null) criteria.add("entrada " + checkIn + ", salida " + checkOut + " ("
                 + ChronoUnit.DAYS.between(LocalDate.parse(checkIn), LocalDate.parse(checkOut)) + " noches)");
-        if (guests != null) criteria.add(guests + " huéspedes por habitación");
+        if (guests != null) criteria.add(guests + (guests == 1 ? " huésped por habitación" : " huéspedes por habitación"));
         if (budget != null) criteria.add("hasta " + budget.toPlainString() + " por noche");
         if (!criteria.isEmpty()) text.append("\n\nCriterios: ").append(String.join(" · ", criteria)).append('.');
         text.append('\n');
@@ -587,11 +605,22 @@ public final class AiToolSession {
             }
         }
         for (var quote : quotes) {
-            text.append("\n\n**Estancia completa:** ").append(quote.hotel()).append(", habitación ").append(quote.room()).append(": ")
-                    .append(quote.pricePerNight()).append(" × ").append(quote.nights()).append(" noches = **")
-                    .append(quote.total()).append(' ').append(quote.currency()).append("**.");
+            String nightsLabel = quote.nights() == 1 ? " noche" : " noches";
+            text.append("\n\n**Precio de la estancia en ").append(quote.hotel()).append("** (habitación ").append(quote.room())
+                    .append(", ").append(quote.checkIn()).append(" → ").append(quote.checkOut()).append("):")
+                    .append("\n- Precio por noche: ").append(quote.pricePerNight()).append(' ').append(quote.currency())
+                    .append("\n- Noches: ").append(quote.nights())
+                    .append("\n- Total: ").append(quote.pricePerNight()).append(" × ").append(quote.nights()).append(nightsLabel)
+                    .append(" = **").append(quote.total()).append(' ').append(quote.currency()).append("**");
             if (budget != null && !quote.withinBudget())
-                text.append(" No hay habitaciones disponibles dentro de tu presupuesto; esta es la más económica.");
+                text.append("\n\nNo hay habitaciones disponibles dentro de tu presupuesto en este hotel; esta es la más económica.");
+        }
+        if (quotes.size() > 1) text.append("\n\nResponde con el número o el nombre del hotel para continuar con una opción.");
+        if (availabilityChecked && quotes.isEmpty()
+                && cards.values().stream().noneMatch(card -> card.availability() == AiCatalogData.Availability.AVAILABLE)) {
+            text.append("\n\n").append(cards.isEmpty() ? "No encontré hoteles activos con esos criterios"
+                    : "No hay habitaciones disponibles para esas fechas y " + guests + (guests != null && guests == 1 ? " huésped" : " huéspedes"))
+                    .append(", así que no puedo calcular un precio total. Prueba con otras fechas, otra ciudad o menos huéspedes por habitación.");
         }
         String pending = missingRequest();
         if (!pending.isEmpty()) text.append("\n\n").append(pending);

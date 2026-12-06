@@ -48,8 +48,12 @@ public class AiTurnResolver {
     private static final Pattern BOOK = Pattern.compile("\\b(?:quiero |quisiera |deseo |me gustaria )?(?:hacer (?:la |una )?reserva|reservar(?:la|lo)?|reservala|reservalo|reservame|reservemos|reserva)\\b");
     private static final Pattern PRICE = Pattern.compile("\\b(?:precio total|precio final|costo total|total de la estancia|cuanto (?:me |nos )?(?:costaria|cuesta|sale|saldria|seria|es)(?: (?:en total|todo|la estancia|toda la estancia))?|precio|total)\\b");
     private static final Pattern AVAILABILITY = Pattern.compile("\\b(?:disponibilidad|disponibles?|hay cupo|hay habitaciones)\\b");
-    private static final Pattern HOTELS = Pattern.compile("\\b(?:hoteles|hotel|alojamientos?|hospedajes?|hostales?)\\b");
-    private static final Pattern GUESTS = Pattern.compile("\\b(?:para |somos )?" + NUM + " (?:personas?|huespedes?|adultos?|pax|viajeros?)\\b|\\bsomos " + NUM + "\\b");
+    private static final Pattern HOTELS = Pattern.compile("\\b(?:hoteles|hotel|alojamientos?|hospedajes?|hostales?|habitacion(?:es)?|cuartos?)\\b");
+    private static final Pattern GUESTS = Pattern.compile("\\b(?:para |somos |seremos )?" + NUM + " (?:personas?|huespedes?|adultos?|pax|viajeros?)\\b"
+            + "|\\b(?:somos|seremos|vamos) " + NUM + "\\b");
+    /** One guest in natural language: «para mí», «solo yo», «viajo sola», «una sola persona». Not «para mi pareja». */
+    private static final Pattern SOLO = Pattern.compile("\\b(?:para mi sol[oa]|para mi(?=\\s*$|\\s+(?:en|desde|del?|por|manana|hoy|pasado|hasta|\\d))"
+            + "|solo yo|yo sol[oa]|viajo sol[oa]|(?:una|1) sola persona)\\b");
     private static final Pattern NIGHTS = Pattern.compile("\\b(?:por |durante |de )?" + NUM + " noches?\\b");
     private static final Pattern BUDGET = Pattern.compile(
             "\\b(?:mi )?(?:presupuesto(?: maximo)?(?: es)?(?: de)?|hasta|maximo|max|no mas de|menos de)\\s*(?:s/\\s*)?(\\d{2,6}(?:[.,]\\d{1,2})?)(?:\\s*(?:soles|pen))?(?:\\s*(?:por|la|cada)\\s*noche)?"
@@ -77,7 +81,8 @@ public class AiTurnResolver {
             "viajamos", "ir", "llegar", "llegada", "llego", "llegamos", "salir", "salida", "salgo", "entrada", "quedarme", "quedarnos",
             "hospedarme", "hospedarnos", "alojarme", "estar", "cuales", "opciones", "disponibles", "habitacion", "habitaciones",
             "soles", "pen", "hola", "ok", "si", "check", "in", "out", "fechas", "fecha", "desde", "hasta", "cuanto", "sera",
-            "registrados", "registrado", "activos", "tienen", "tienes", "ofrecen", "entrar", "huespedes", "personas");
+            "registrados", "registrado", "activos", "tienen", "tienes", "ofrecen", "entrar", "huespedes", "personas",
+            "busco", "buscamos", "necesito", "necesitamos", "requiero", "deseo");
 
     private final java.util.function.Supplier<AiReservationAgent> agents;
 
@@ -192,7 +197,13 @@ public class AiTurnResolver {
                 var options = session.availableOptions();
                 if (options.isEmpty()) return Optional.of(catalog(session));
                 if (options.size() == 1) session.selectHotel(options.getFirst().id());
-                else {
+                else if ("PRICE".equals(intent)) {
+                    // QA: the total of every available option instead of asking first; the user then picks one.
+                    for (var option : options) session.execute("calculate_price", "{\"hotel_id\":\"" + option.id() + "\"}");
+                    session.clearSelection();
+                    session.ask(List.of("hotel"));
+                    return Optional.of(catalog(session));
+                } else {
                     session.ask(List.of("hotel"));
                     var question = new StringBuilder(ack + "¿Para qué hotel? Responde con el número o el nombre:");
                     for (int i = 0; i < options.size(); i++) question.append("\n").append(i + 1).append(". ").append(options.get(i).name());
@@ -258,9 +269,13 @@ public class AiTurnResolver {
         if (nightsMatch.find()) { nights = number(nightsMatch.group(1)); blank(consumed, nightsMatch.start(), nightsMatch.end()); }
         Integer guests = null;
         Matcher guestsMatch = GUESTS.matcher(consumed.toString());
+        Matcher soloMatch = SOLO.matcher(consumed.toString());
         if (guestsMatch.find()) {
             guests = number(guestsMatch.group(1) != null ? guestsMatch.group(1) : guestsMatch.group(2));
             blank(consumed, guestsMatch.start(), guestsMatch.end());
+        } else if (soloMatch.find()) {
+            guests = 1;
+            blank(consumed, soloMatch.start(), soloMatch.end());
         }
         BigDecimal budget = null;
         Matcher budgetMatch = BUDGET.matcher(consumed.toString());

@@ -110,13 +110,11 @@ export class AiChat implements AfterViewChecked, OnInit {
   }
 
   /**
-   * 04.4.1 New conversation. Asks before discarding visible messages, cancels pending history and chat requests,
+   * 04.4.1 New conversation. Resets directly (no confirmation dialog), cancels pending history and chat requests,
    * asks the backend for a new signed conversation id (same session cookie and account) and restores the welcome.
    */
   protected newConversation(): void {
     if (this.resetting()) return;
-    const hasMessages = this.messages().some(item => item.role === 'user');
-    if (hasMessages && !globalThis.confirm?.('¿Iniciar una nueva conversación? Los mensajes actuales dejarán de mostrarse y las confirmaciones pendientes se anularán. Tus reservas no cambian.')) return;
     this.generation++;
     this.historyRequest?.unsubscribe();
     // Abort the in-flight answer first so its response (and cookie) cannot land after the new conversation.

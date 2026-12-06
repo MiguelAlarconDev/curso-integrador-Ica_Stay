@@ -69,6 +69,16 @@ describe('Chat Markdown security', () => {
 });
 
 describe('RichText rendering (FIX-08)', () => {
+  it('parses chat tables with short separators and irregular rows, and drops thematic breaks and empty bullets', () => {
+    const blocks = parseRichText('Hoteles\n\n|Hotel|Precio|\n|:--|--:|\n| Oasis | 150 \\| PEN |\n| Duna |\n| Sol | 90 | extra |\n\n---\n-\n* * *\nFin', true);
+    const table = blocks.find(block => block.type === 'table');
+    expect(table?.type === 'table' && table.rows.map(row => row.map(cell => cell.map(s => s.text).join('')))).toEqual(
+      [['Oasis', '150 | PEN'], ['Duna', ''], ['Sol', '90']]);
+    expect(richTextToPlain('a\n\n---\n-')).toContain('-'); // Descriptions (not extended) keep their legacy behavior.
+    const text = blocks.filter(block => block.type === 'p').map(block => block.type === 'p' ? block.lines.flat().map(s => s.text).join('') : '');
+    expect(text).toEqual(['Hoteles', 'Fin']);
+  });
+
   it('renders formatting as elements and any HTML as inert text', () => {
     const fixture = TestBed.createComponent(RenderHost);
     fixture.componentInstance.text.set('**<img src=x onerror="alert(1)">** <script>alert(2)</script>\nlínea 2\n\n- <a href="javascript:alert(3)">x</a>\n1. *uno*');

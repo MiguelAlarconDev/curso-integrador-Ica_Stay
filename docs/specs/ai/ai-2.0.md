@@ -543,8 +543,8 @@ Sin commit, push ni deploy.
 ## 04.4.1 — Nueva conversación
 
 - Cabecera del chat: botón `MessageSquarePlus` (Lucide) con `aria-label`/`title` «Nueva conversación».
-  Pide confirmación (`confirm` nativo) solo si hay mensajes del usuario; se deshabilita mientras se
-  reinicia (sin reinicios concurrentes).
+  Reinicia directamente, sin `confirm` nativo, alertas ni modales (corrección QA final); se deshabilita
+  mientras se reinicia (sin reinicios concurrentes).
 - Backend: `POST /api/v1/ai/conversations` (público, CSRF por Origin, CORS con credenciales) conserva el
   secreto de la cookie (mismo propietario anónimo) y firma un `conversationId` UUID v4 nuevo. El historial,
   el contexto estructurado y las tarjetas se consultan por conversación, así que la anterior deja de
@@ -557,7 +557,33 @@ Sin commit, push ni deploy.
   está vacío.
 - Validación: `AiNewConversationTest` (propietario conservado, contexto aislado, tarjeta obsoleta STALE/404,
   sin cookie, CSRF) y regresión IA backend 290 ejecutadas, 0 fallos, 12 omitidas;
-  `ai-chat-new-conversation.spec.ts` (botón, confirmación, reinicio, historial pendiente y respuesta tardía,
+  `ai-chat-new-conversation.spec.ts` (botón, reinicio sin diálogo, historial pendiente y respuesta tardía,
   error) y suite frontend 552/552; `ng build` y `test:lucide` correctos.
 - Riesgo residual no probado en navegador real: la respuesta abortada podría aplicar su cookie si sus
   cabeceras llegan después de la nueva; el aborto previo lo hace improbable, no imposible.
+
+## 04.4.2 — Correcciones finales del QA
+
+Contexto: producción confirma 0 errores 429, persistencia MongoDB y 75 % de consultas resueltas sin Groq.
+
+- Huéspedes en lenguaje natural (`AiTurnResolver`): «una persona», «dos personas», «somos/seremos tres»,
+  «cuatro huéspedes», «para mí», «solo yo», «viajo sola», «una sola persona». «Para mi pareja» no cuenta
+  como 1 y pasa al modelo. Se mantienen el contexto y el límite 1–4. «Busco/necesito una habitación en
+  Ica…» se resuelve sin modelo (habitación/cuarto como búsqueda de alojamiento).
+- Disponibilidad (`AiToolSession`): antes se consultaban solo 3 hoteles y luego se filtraba. Ahora se
+  comprueban hasta 10 candidatos y se presentan 3: primero dentro del presupuesto, luego disponibles,
+  luego sin disponibilidad (orden de catálogo dentro de cada grupo).
+- Precio: «precio total» con varias opciones disponibles calcula el total de cada una (máx. 3) en vez de
+  preguntar antes; muestra precio por noche, noches y total, y deja elegir por número o nombre. Sin
+  disponibilidad lo explica y no calcula un total.
+- Markdown (`rich-text-parser`): tablas con separadores cortos (`|--|`), filas irregulares (se completan
+  o recortan) y `\|` literal. En el chat, `---`, `***` y viñetas vacías ya no se muestran como guiones sueltos.
+- Turismo: máximo 150 palabras salvo petición explícita, sin tablas salvo petición, sin marcas 【】
+  (también se eliminan de la salida) y datos locales concretos solo con respaldo de la evidencia.
+- Nueva conversación sin diálogo nativo (ver 04.4.1).
+- Validación: `AiFinalQaTest` (regresión «Busco una habitación en Ica para una persona» → «mañana por dos
+  noches» → «presupuesto 500» → «precio total» sin llamadas al modelo; sin disponibilidad; huéspedes;
+  límite; acompañantes), `AiAnswerStyleTest`, specs de rich-text y nueva conversación; resultados de las
+  suites en el informe de la entrega.
+- Límites: el límite de 150 palabras depende del modelo (solo instrucción); no se cambió el modelo ni se
+  activaron escrituras.

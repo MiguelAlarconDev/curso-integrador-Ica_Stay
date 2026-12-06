@@ -50,21 +50,19 @@ describe('AiChat new conversation', () => {
     expect(button.querySelector('[data-icon-stub="MessageSquarePlus"]')).not.toBeNull();
   });
 
-  it('asks before clearing; on confirmation resets messages, cards and suggestions and gets a new conversation id', () => {
+  it('resets directly without native dialogs: clears messages, cards and suggestions and gets a new conversation id', () => {
     const { page, http, ask, reset, fixture } = setup();
     ask('quiero reservar');
     http.expectOne(chatApi).flush({ answer: 'Revisa y confirma.', action: card }); fixture.detectChanges();
     expect(page.querySelector('.action-card')).not.toBeNull();
     expect(page.querySelector('.suggestions, [class*="suggest"]')).toBeNull();
 
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+    const confirm = vi.spyOn(globalThis, 'confirm'), alert = vi.spyOn(globalThis, 'alert').mockImplementation(() => undefined);
     reset();
-    expect(confirm).toHaveBeenCalledOnce();
-    http.expectNone(newApi);
-    expect(page.textContent).toContain('quiero reservar');
-
-    confirm.mockReturnValue(true);
-    reset();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+    expect(page.querySelector<HTMLButtonElement>('.new-conversation')!.disabled).toBe(true);
+    reset(); // Disabled while resetting: a second click sends nothing.
     const request = http.expectOne(newApi);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
@@ -78,12 +76,11 @@ describe('AiChat new conversation', () => {
     expect(auth.logout).not.toHaveBeenCalled();
   });
 
-  it('does not ask when there are no user messages', () => {
-    const { http, reset, fixture } = setup();
-    const confirm = vi.spyOn(globalThis, 'confirm');
+  it('also resets an empty conversation and re-enables the button afterwards', () => {
+    const { page, http, reset, fixture } = setup();
     reset();
-    expect(confirm).not.toHaveBeenCalled();
     http.expectOne(newApi).flush({ conversationId: NEW_ID }); fixture.detectChanges();
+    expect(page.querySelector<HTMLButtonElement>('.new-conversation')!.disabled).toBe(false);
   });
 
   it('ignores pending history and late answers of the previous conversation', () => {
@@ -101,7 +98,6 @@ describe('AiChat new conversation', () => {
     } };
     ask('pregunta vieja');
     const inFlight = http.expectOne(chatApi);
-    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     reset();
     expect(inFlight.cancelled).toBe(true); // Aborted before the new conversation is requested.
     http.expectOne(newApi).flush({ conversationId: NEW_ID }); fixture.detectChanges();
@@ -113,7 +109,6 @@ describe('AiChat new conversation', () => {
     const { page, http, ask, reset, fixture } = setup();
     ask('hola');
     http.expectOne(chatApi).flush({ answer: 'Hola' }); fixture.detectChanges();
-    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     reset();
     expect(page.querySelector<HTMLButtonElement>('.new-conversation')!.disabled).toBe(true); // No concurrent resets.
     http.expectOne(newApi).flush({}, { status: 503, statusText: 'Unavailable' }); fixture.detectChanges();

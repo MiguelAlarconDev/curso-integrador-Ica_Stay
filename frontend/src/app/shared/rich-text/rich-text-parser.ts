@@ -56,7 +56,9 @@ export function parseRichText(source: string | null | undefined, extended = fals
   let current: RichBlock | null = null;
   const lines = (source ?? '').replace(/\r\n?/g, '\n').split('\n');
   const inline = extended ? parseChatInline : parseInline;
-  const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+  // GFM-style cells: optional outer pipes, «\|» is a literal pipe.
+  const cells = (line: string) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/)
+    .map(cell => cell.trim().replace(/\\\|/g, '|'));
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index];
     const line = raw.trimEnd();
@@ -64,11 +66,12 @@ export function parseRichText(source: string | null | undefined, extended = fals
     if (heading) { blocks.push({ type: 'heading', level: heading[1].length, content: inline(heading[2]) }); current = null; continue; }
     if (extended && line.includes('|') && index + 1 < lines.length) {
       const headers = cells(line), separators = cells(lines[index + 1]);
-      if (headers.length <= 12 && headers.length === separators.length && separators.every(cell => /^:?-{3,}:?$/.test(cell))) {
+      if (headers.length <= 12 && headers.length === separators.length && separators.every(cell => /^:?-+:?$/.test(cell))) {
         const rows: RichLine[][] = []; index++;
         while (index + 1 < lines.length && lines[index + 1].includes('|') && rows.length < 100) {
-          const row = cells(lines[index + 1]);
-          if (row.length !== headers.length) break;
+          // Short rows are padded and extra cells dropped (GFM), instead of leaking raw «|» lines as text.
+          const row = cells(lines[index + 1]).slice(0, headers.length);
+          while (row.length < headers.length) row.push('');
           rows.push(row.map(cell => inline(cell))); index++;
         }
         blocks.push({ type: 'table', headers: headers.map(cell => inline(cell)), rows }); current = null; continue;
@@ -76,6 +79,8 @@ export function parseRichText(source: string | null | undefined, extended = fals
     }
     const bullet = BULLET.exec(line), numbered = bullet ? null : NUMBERED.exec(line);
     if (!line.trim()) { current = null; continue; }
+    // Chat answers: thematic breaks («---», «***») and empty bullets («-») separate blocks; never a stray dash.
+    if (extended && /^\s*(?:-(?:\s*-){2,}|\*(?:\s*\*){2,}|_(?:\s*_){2,}|[-*•–—])\s*$/.test(line)) { current = null; continue; }
     if (bullet) {
       if (current?.type !== 'ul') blocks.push(current = { type: 'ul', items: [] });
       current.items.push(inline(bullet[1]));

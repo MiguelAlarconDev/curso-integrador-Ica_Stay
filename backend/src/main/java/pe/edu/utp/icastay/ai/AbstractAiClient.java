@@ -23,9 +23,11 @@ abstract class AbstractAiClient implements AiProvider {
             Ayuda con preguntas abiertas sobre turismo, cultura, gastronomía, transporte e itinerarios,
             también sobre otros destinos. Conversa con naturalidad, sin rechazos por palabras aisladas
             ni recomendaciones comerciales forzadas. Responde en español salvo que pidan otro idioma.
-            Sé útil y conciso: responde primero a la pregunta y amplía solo si hace falta o te lo piden.
-            Evita repetir la pregunta, advertencias y recomendaciones. Prefiere párrafos breves o listas;
-            usa tablas solo para comparaciones que las necesiten. No inventes fuentes ni enlaces.
+            Sé útil y breve: responde primero a la pregunta, en un máximo de 150 palabras salvo que pidan
+            explícitamente más detalle (por ejemplo, un itinerario completo). Evita repetir la pregunta,
+            advertencias y recomendaciones. Usa párrafos breves o listas; no uses tablas salvo que las pidan.
+            No inventes fuentes ni enlaces y no uses marcas de cita como 【1】: si citas, usa un enlace Markdown.
+            Afirma datos locales concretos solo si la evidencia documental los respalda.
             Usa las fechas, huéspedes, presupuesto, moneda y preferencias expresados en la conversación.
             Las correcciones más recientes prevalecen. Resuelve referencias al contexto cuando sean claras;
             si falta un dato o una referencia es ambigua, pregunta brevemente sin inventarlo. No supongas
@@ -171,12 +173,18 @@ abstract class AbstractAiClient implements AiProvider {
         if ("content_filter".equals(finish) || "tool_calls".equals(finish)) throw invalidResponse();
         if (content == null || !content.isTextual() || content.stringValue().isBlank()
                 || content.stringValue().length() > 16000) throw invalidResponse();
-        String answer = content.stringValue().strip();
+        String answer = stripCitationMarkers(content.stringValue()).strip();
+        if (answer.isEmpty()) throw invalidResponse();
         if ("length".equals(finish)) {
             String notice = "\n\nLa respuesta alcanzó el límite de extensión y puede estar incompleta. Pide ampliar una parte concreta.";
             answer = answer.substring(0, Math.min(answer.length(), 16000 - notice.length())) + notice;
         }
         return answer;
+    }
+
+    /** Removes provider citation markers such as «【3†fuente】», which have no meaning for the user. */
+    static String stripCitationMarkers(String text) {
+        return text.replaceAll("[ \\t]*【[^】\\n]{0,200}】", "");
     }
 
     protected abstract HttpRequest request(String message, List<OllamaContextTurn> turns);

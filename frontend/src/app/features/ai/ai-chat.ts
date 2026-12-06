@@ -5,6 +5,7 @@ import { finalize, Subscription } from 'rxjs';
 import { AiChatService } from '../../core/services/ai-chat.service';
 import { AiCatalog } from '../../core/models/ai-chat';
 import { AiCatalogCards } from './ai-catalog-cards';
+import { RichText } from '../../shared/rich-text/rich-text';
 
 interface ChatMessage { id: number; role: 'user' | 'assistant'; text: string; error?: string; catalog?: AiCatalog; historical?: boolean; }
 
@@ -15,7 +16,7 @@ const FIELD_MAX_HEIGHT = 160;
 const FOLLOW_THRESHOLD = 80;
 
 @Component({
-  selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards],
+  selector: 'app-ai-chat', imports: [ReactiveFormsModule, AiCatalogCards, RichText],
   templateUrl: './ai-chat.html', styleUrls: ['./ai-chat.css', './ai-chat-composer.css', './ai-chat-messages.css'], changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.is-open]': 'open()', '[style.--chat-vh]': 'viewportHeight()' },
 })

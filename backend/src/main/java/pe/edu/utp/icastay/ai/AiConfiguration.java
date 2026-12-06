@@ -21,10 +21,14 @@ public class AiConfiguration {
             @org.springframework.beans.factory.annotation.Value("${icastay.ai.provider:ollama}") String provider,
             @org.springframework.beans.factory.annotation.Value("${icastay.ai.groq-api-key:}") String key,
             @org.springframework.beans.factory.annotation.Value("${icastay.ai.groq-model:}") String model) {
-        return switch (provider) {
+        var selected = switch (provider) {
             case "ollama" -> new OllamaClient(client, mapper, properties);
             case "groq" -> new GroqClient(client, mapper, properties, key, model);
             default -> throw new IllegalArgumentException("Proveedor de IA inválido");
         };
+        TourismKnowledge.shared(); // Validate the bundled corpus before serving requests.
+        org.slf4j.LoggerFactory.getLogger(AiConfiguration.class).info("AI_CONFIG provider={} model={} maxOutputTokens={}",
+                provider, AbstractAiClient.safeModel(selected.model()), properties.maxTokens());
+        return selected;
     }
 }

@@ -40,6 +40,34 @@ describe('Rich text parser (FIX-08)', () => {
 })
 class RenderHost { readonly text = signal<string | null>(''); }
 
+@Component({ imports: [RichText], template: `<app-rich-text [text]="text()" [extended]="true" />` })
+class MarkdownHost { readonly text = signal(''); }
+
+describe('Chat Markdown security', () => {
+  it('renders headings, emphasis, lists, tables and official links without HTML', () => {
+    const fixture = TestBed.createComponent(MarkdownHost);
+    fixture.componentInstance.text.set('# Ica\n\n**Viaje** y *cultura*\n\n- Uno\n- Dos\n\n1. Llegar\n\n| Lugar | Nota |\n| --- | --- |\n| Ica | **Costa** |\n\n[Fuente](https://www.peru.travel/es)');
+    fixture.detectChanges(); const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('h1')!.textContent).toBe('Ica');
+    expect(host.querySelector('strong')!.textContent).toBe('Viaje');
+    expect(host.querySelector('em')!.textContent).toBe('cultura');
+    expect(host.querySelectorAll('ul li')).toHaveLength(2);
+    expect(host.querySelectorAll('ol li')).toHaveLength(1);
+    expect(host.querySelectorAll('th')).toHaveLength(2);
+    expect(host.querySelector('td strong')!.textContent).toBe('Costa');
+    expect(host.querySelector('a')!.href).toBe('https://www.peru.travel/es');
+    expect(host.querySelector('a')!.rel).toBe('noopener noreferrer');
+  });
+  it.each(['javascript:alert(1)', 'data:text/html,x', '//evil.test', 'vbscript:msgbox(1)',
+    'https://user:secret@evil.test', 'java&#115;cript:alert(1)', 'https://evil.test\\path'])('rejects dangerous link %s', url => {
+    const fixture = TestBed.createComponent(MarkdownHost);
+    fixture.componentInstance.text.set(`[abrir](${url}) <img src=x onerror=alert(1)> <svg onload=alert(2)> <script>alert(3)</script>`);
+    fixture.detectChanges(); const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('a,img,svg,script,iframe')).toBeNull();
+    expect(host.textContent).toContain('<script>alert(3)</script>');
+  });
+});
+
 describe('RichText rendering (FIX-08)', () => {
   it('renders formatting as elements and any HTML as inert text', () => {
     const fixture = TestBed.createComponent(RenderHost);

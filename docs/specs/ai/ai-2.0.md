@@ -230,3 +230,117 @@ se conservan datos guardados y mensajes nuevos, sin mezcla de snapshots tardíos
 
 No se instalaron dependencias ni se modificaron reservas/datos, proveedor, secretos,
 roles o configuración remota. Sin Tool Calling, commit, push ni deploy.
+
+## Bloque 1 — 04.1.1–04.1.4
+
+**Estado:** en revisión. **Fecha de consulta documental:** 2026-12-06.
+Se reutilizan las auditorías previas. Alcance: diagnóstico seguro de generación,
+base JSON versionada con recuperación textual local, respuestas concisas con evidencia
+y Markdown seguro reutilizando RichText. Sin dependencias ni servicios nuevos.
+
+Criterios: máximo tres fragmentos y 2400 caracteres documentales dentro del presupuesto
+de contexto existente; fuentes oficiales y fecha en cada fragmento; sin recuperación
+por similitud difusa entre Huayhuash y Huacachina. Referencias breves pueden usar la
+última pregunta de la sesión, nunca respuestas de otra conversación. Sin evidencia,
+el prompt exige reconocer incertidumbre y no inventar fuentes. Logs sin texto de
+usuario, cookies, identificadores, cuerpos ni credenciales. Markdown mediante datos
+e interpolación, sin HTML arbitrario ni protocolos de enlace peligrosos.
+
+### 04.1.1 — Diagnóstico y respuestas
+
+AiConfiguration conserva la selección AI_PROVIDER y GROQ_MODEL sin cambiar valores
+remotos. En este proceso local AI_PROVIDER/GROQ_MODEL/AI_MAX_TOKENS no estaban
+definidos; eso no acredita la configuración de Render. No hay acceso a sus variables
+o logs en esta sesión. `AI_CONFIG` registra proveedor, modelo configurado sanitizado
+y máximo de salida al arrancar. `AI_GENERATION` registra modelo configurado y devuelto,
+latencia total en milisegundos, tokens de entrada/salida, finish, HTTP y resultado.
+Metadatos ausentes/inválidos: `unknown` o -1, nunca una estimación presentada como uso.
+Modelo limitado a caracteres seguros y filtro de secretos; finish solo admite
+stop/length/content_filter/tool_calls. Sin cuerpos, mensajes, sesiones ni excepciones.
+
+Groq sigue enviando model/messages/stream=false/max_completion_tokens al endpoint
+HTTPS existente y leyendo choices[0].message.content. Se prueba con HTTP loopback.
+429/503 se traducen a 503; 408/504 a 504; otros HTTP fallidos y contenido inválido a
+502 sanitizado. Sin retries ni fallback. `length` conserva la respuesta parcial con
+aviso explícito, dentro de 16000 caracteres; no se cobra otra generación automática.
+content_filter/tool_calls no se presentan como respuesta completa. Ollama comparte
+la clasificación y usa sus contadores cuando están disponibles. No hay Tool Calling.
+
+### 04.1.2 — Base turística y recuperación
+
+`resources/ai/tourism-v1.json`: 10 resúmenes editoriales con ID, título, palabras clave,
+texto, entidad, URL exacta y fecha de consulta. Versionado con el código, cargado una
+sola vez e inmutable; validación de versión, IDs, fecha, tamaño y hosts oficiales.
+No HTTP en ejecución, embeddings, almacenamiento de consultas ni servicio adicional.
+
+TourismKnowledge normaliza tildes/caja y sinónimos (Nazca/Nasca, autobús/bus,
+comida/gastronomía, iqueña/Ica). Puntuación: palabra clave 5, título 3, cuerpo 1;
+exige coincidencia en título/clave y puntuación mínima 5. Orden estable, top 3 y
+máximo 2400 caracteres incluyendo fuentes. Sin coincidencia, se añade una instrucción
+breve de incertidumbre, sin fuentes inventadas. Una referencia breve como «¿y allí?»
+puede recuperar usando solo la última pregunta del contexto ya autorizado. No hay
+memoria compartida de visitantes ni consultas a Mongo fuera del servicio existente.
+
+La evidencia se incorpora al único mensaje system, separada como material documental,
+sin modificar el mensaje del usuario ni elevar instrucciones históricas. Está dentro
+de los 12000 caracteres totales y reduce espacio para turnos largos. Se conservan
+cinco intercambios, TTL 30 días y máximo de salida configurable 1024. Las preguntas
+resueltas por catálogo siguen omitiendo el modelo/RAG y mantienen sus tarjetas.
+
+Fuentes verificadas (resúmenes, sin copiar artículos completos):
+
+- [MINCETUR: sopa seca con carapulcra, ficha 3176](https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=3176): gastronomía chinchana/iqueña.
+- [PROMPERÚ: Ruta del Pisco](https://www.peru.travel/es/inspirate/la-ruta-del-pisco-en-ica-un-viaje-de-historia-y-placer): costa sur, tradición vitivinícola y conexión terrestre Lima–Ica. Los tiempos son referencias condicionadas, no horarios actuales.
+- [PROMPERÚ: destinos de Ica](https://www.peru.travel/es/inspirate/entre-el-mar-y-el-desierto-destinos-que-debes-visitar-en-tu-viaje-a-ica): Huacachina, Chincha y El Carmen. Se omiten distancias dudosas y afirmaciones medicinales. El itinerario es una propuesta editorial expresamente marcada, no un circuito oficial.
+- [SERNANP: Huayhuash](https://www.gob.pe/institucion/sernanp/informes-publicaciones/1945732-zona-reservada-cordillera-huayhuash): ubicación Áncash/Huánuco/Lima; no se afirma vigencia de una categoría legal. Evidencia consultada mediante contenido indexado oficial; apertura directa no disponible en la herramienta.
+- [SERNANP: sector Ballestas](https://visitaareasnaturales.sernanp.gob.pe/anps/reserva-nacional-siipg-islas-ballestas/): Paracas/Pisco y pertenencia a RNSIIPG, fauna. Evidencia indexada oficial; sin tarifas/horarios ni garantías de avistamiento o navegación.
+- [Ministerio de Cultura: Nasca y Palpa](https://patrimoniomundial.cultura.pe/sitiosdelpatrimoniomundial/lineas-y-geoglifos-de-nasca-y-palpa): ubicación y patrimonio cultural.
+
+### 04.1.3–04.1.4 — Calidad y Markdown
+
+El prompt favorece párrafos breves/listas, evita repeticiones y tablas innecesarias,
+exige fuentes pertinentes y distingue evidencia estática de verificación en tiempo
+real. No hay garantía semántica absoluta por usar RAG: el modelo aún puede equivocarse.
+
+Se reutiliza RichText con modo `extended` solo en respuestas del chatbot, incluidas
+históricas y texto de respaldo de tarjetas. Descripciones de hoteles mantienen su
+subconjunto anterior; mensajes del usuario permanecen texto literal. Se renderizan
+negritas, cursivas, encabezados, listas, tablas simples y enlaces HTTP(S). HTML,
+imágenes y sintaxis no soportada quedan como texto; no innerHTML ni bypass de Angular.
+Los enlaces rechazan esquemas peligrosos, URLs relativas, credenciales, controles y
+barras invertidas; usan noopener/noreferrer. Tablas con scroll, máximo 12 columnas y
+100 filas; no cambios de diseño general ni de datos de tarjetas.
+
+### Riesgos y pendientes del bloque 1
+
+Verificar AI_CONFIG/AI_GENERATION en Render en un despliegue futuro autorizado para
+confirmar modelo y uso reales. No se cambió su modelo ni se llamó a Groq/Ollama reales.
+Corpus pequeño y estático: mantener fuentes y fecha mediante revisión del JSON;
+coincidencia textual no sustituye comprensión semántica. No confirma transporte,
+clima, precios, apertura o disponibilidad actual. El presupuesto total no crece, pero
+la evidencia ocupa parte de la memoria. La evaluación de calidad con el modelo real
+y las integraciones con Atlas siguen pendientes; persisten los límites de 04.0/04.1.
+
+### Validación ejecutada del bloque 1
+
+- Backend: `mvn.cmd -f backend/pom.xml "-Dtest=TourismKnowledgeTest,Ai*Test,Groq*Test,Ollama*Test" test`.
+  Se corrigió un constructor de excepción durante compilación y una regresión que
+  detectó que el límite de palabra ASCII no reconocía «allí». Se reemplazó por tokens
+  normalizados; repetición focalizada de TourismKnowledgeTest,
+  AiContextAndCancellationTest, GroqClientTest, GroqHttpContractTest,
+  OllamaHttpContractTest y AiTourismConversationTest: **63/63 aprobadas**.
+  Resultado acumulado sin repeticiones: **236 aprobadas, 12 integraciones omitidas**,
+  sin fallos pendientes. Compilación backend correcta. No bases reales ni proveedor real.
+- Frontend: `npm.cmd test -- --watch=false "--include=src/app/features/ai/**/*.spec.ts" "--include=src/app/core/services/ai*.spec.ts" "--include=src/app/shared/rich-text/*.spec.ts"`:
+  **85 aprobadas, 6 archivos**. Incluye renderizado Markdown, tablas, enlaces peligrosos,
+  HTML inerte, chat, catálogo/tarjetas, historial y contratos HTTP.
+- `npm.cmd run build`: correcto; `git diff --check`: correcto.
+- Regresiones documentales: Huayhuash fuera de Ica, Huacachina diferenciada,
+  carapulcra/sopa seca con fuente MINCETUR, Lima–Ica por carretera con duración
+  condicionada; sin evidencia inventada para consultas no cubiertas, fuentes/fecha,
+  presupuesto compartido, roles y ausencia de memoria entre llamadas de visitantes.
+- Telemetría: tokens reales del payload simulado, metadatos ausentes/maliciosos,
+  truncamiento visible, filtros/tool_calls rechazados y HTTP 429/408/503/504.
+
+Sin instalación de dependencias, migraciones, modificación de conversaciones o
+reservas, cambios de modelo en Render, commit, push ni deploy.

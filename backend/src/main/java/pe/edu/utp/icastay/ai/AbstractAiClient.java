@@ -17,12 +17,15 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 abstract class AbstractAiClient implements AiProvider {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AbstractAiClient.class);
     static final String SYSTEM_PROMPT = """
             Eres IcaStay AI, un asistente de viajes con especialización en Ica, Perú.
             Ayuda con preguntas abiertas sobre turismo, cultura, gastronomía, transporte e itinerarios,
             también sobre otros destinos. Conversa con naturalidad, sin rechazos por palabras aisladas
             ni recomendaciones comerciales forzadas. Responde en español salvo que pidan otro idioma.
             Sé útil y conciso: responde primero a la pregunta y amplía solo si hace falta o te lo piden.
+            Evita repetir la pregunta, advertencias y recomendaciones. Prefiere párrafos breves o listas;
+            usa tablas solo para comparaciones que las necesiten. No inventes fuentes ni enlaces.
             Usa las fechas, huéspedes, presupuesto, moneda y preferencias expresados en la conversación.
             Las correcciones más recientes prevalecen. Resuelve referencias al contexto cuando sean claras;
             si falta un dato o una referencia es ambigua, pregunta brevemente sin inventarlo. No supongas
@@ -63,15 +66,36 @@ abstract class AbstractAiClient implements AiProvider {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "El asistente está ocupado. Inténtalo más tarde");
         }
+        long started = System.nanoTime();
+        int status = 0;
+        String finish = "unknown", returnedModel = "unknown", outcome = "ERROR";
+        long inputTokens = -1, outputTokens = -1;
         try {
             var request = request(message, newestFirst);
             var response = exchange(request);
-            if (response.statusCode() < 200 || response.statusCode() >= 300) throw invalidResponse();
+            status = response.statusCode();
+            if (status == 429 || status == 503) throw unavailable();
+            if (status == 408 || status == 504) throw new HttpTimeoutException("AI upstream timeout");
+            if (status < 200 || status >= 300) throw invalidResponse();
             var body = mapper.readTree(response.body());
+            if (body != null) {
+                finish = safeFinish(body.path("choices").path(0).path("finish_reason").asString(
+                        body.path("done_reason").asString("unknown")));
+                returnedModel = safeModel(body.path("model").asString("unknown"));
+                inputTokens = tokenCount(body.path("usage").path("prompt_tokens"), body.path("prompt_eval_count"));
+                outputTokens = tokenCount(body.path("usage").path("completion_tokens"), body.path("eval_count"));
+            }
             var content = body == null ? null : content(body);
+            if ("content_filter".equals(finish) || "tool_calls".equals(finish)) throw invalidResponse();
             if (content == null || !content.isTextual() || content.stringValue().isBlank()
                     || content.stringValue().length() > 16000) throw invalidResponse();
-            return content.stringValue().strip();
+            String answer = content.stringValue().strip();
+            outcome = "length".equals(finish) ? "TRUNCATED" : "OK";
+            if ("length".equals(finish)) {
+                String notice = "\n\nLa respuesta alcanzó el límite de extensión y puede estar incompleta. Pide ampliar una parte concreta.";
+                answer = answer.substring(0, Math.min(answer.length(), 16000 - notice.length())) + notice;
+            }
+            return answer;
         } catch (HttpTimeoutException exception) {
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
                     "El asistente tardó demasiado en responder. Inténtalo más tarde");
@@ -85,6 +109,9 @@ abstract class AbstractAiClient implements AiProvider {
         } catch (JacksonException exception) {
             throw invalidResponse();
         } finally {
+            LOG.info("AI_GENERATION provider={} model={} returnedModel={} latencyMs={} inputTokens={} outputTokens={} finish={} status={} result={}",
+                    this instanceof GroqClient ? "groq" : "ollama", safeModel(model()), returnedModel,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), inputTokens, outputTokens, finish, status, outcome);
             capacity.release();
         }
     }
@@ -94,7 +121,8 @@ abstract class AbstractAiClient implements AiProvider {
 
     static List<OllamaChatRequest.Message> contextMessages(String message, List<OllamaContextTurn> newestFirst) {
         final int characterBudget = 12000;
-        int remaining = characterBudget - SYSTEM_PROMPT.length() - message.length();
+        String system = SYSTEM_PROMPT + TourismKnowledge.shared().evidence(message, newestFirst);
+        int remaining = characterBudget - system.length() - message.length();
         var selected = new java.util.ArrayList<OllamaContextTurn>();
         for (var turn : newestFirst.stream().limit(5).toList()) {
             int size = turn.question().length() + turn.answer().length();
@@ -102,13 +130,25 @@ abstract class AbstractAiClient implements AiProvider {
             selected.add(turn); remaining -= size;
         }
         var messages = new java.util.ArrayList<OllamaChatRequest.Message>();
-        messages.add(new OllamaChatRequest.Message("system", SYSTEM_PROMPT));
+        messages.add(new OllamaChatRequest.Message("system", system));
         for (var turn : selected.reversed()) {
             messages.add(new OllamaChatRequest.Message("user", turn.question()));
             messages.add(new OllamaChatRequest.Message("assistant", turn.answer()));
         }
         messages.add(new OllamaChatRequest.Message("user", message));
         return List.copyOf(messages);
+    }
+
+    static String safeModel(String model) {
+        return model != null && model.matches("[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}")
+                && AiHistoryPrivacy.mayStore(model, "") ? model : "redacted";
+    }
+    private static String safeFinish(String value) {
+        return java.util.Set.of("stop", "length", "content_filter", "tool_calls").contains(value) ? value : "unknown";
+    }
+    private static long tokenCount(tools.jackson.databind.JsonNode primary, tools.jackson.databind.JsonNode fallback) {
+        var value = primary.isMissingNode() ? fallback : primary;
+        return value.isIntegralNumber() && value.asLong(-1) >= 0 && value.asLong(-1) <= 1_000_000_000L ? value.asLong(-1) : -1;
     }
 
     private HttpResponse<String> exchange(HttpRequest request) throws IOException, InterruptedException {

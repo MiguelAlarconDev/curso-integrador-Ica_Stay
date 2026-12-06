@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class GroqClientTest {
     private HttpClient http;
     private HttpResponse<String> response;
@@ -78,11 +79,11 @@ class GroqClientTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {301, 400, 401, 403, 404, 429, 500, 503})
+    @ValueSource(ints = {301, 400, 401, 403, 404, 408, 429, 500, 503, 504})
     void httpErrorsAreSanitized(int status) {
         when(response.statusCode()).thenReturn(status);
         when(response.body()).thenReturn("private upstream details");
-        assertFailure(502);
+        assertFailure(status == 429 || status == 503 ? 503 : status == 408 || status == 504 ? 504 : 502);
     }
 
     @Test
@@ -175,6 +176,33 @@ class GroqClientTest {
                     () -> new GroqClient(http, JsonMapper.builder().build(), properties(), "test-key", model));
         }
         verifyNoInteractions(http);
+    }
+
+    @Test void logsOnlyBoundedMetadataAndMarksTruncation(org.springframework.boot.test.system.CapturedOutput output) {
+        when(response.body()).thenReturn("{\"model\":\"returned-model\",\"usage\":{\"prompt_tokens\":123,\"completion_tokens\":256},\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"Respuesta privada parcial\"}}]}");
+        String answer = client.chat("Pregunta privada sintética");
+        assertTrue(answer.startsWith("Respuesta privada parcial"));
+        assertTrue(answer.contains("puede estar incompleta"));
+        assertTrue(output.getAll().contains("model=groq-test-model returnedModel=returned-model latencyMs="));
+        assertTrue(output.getAll().contains("inputTokens=123 outputTokens=256 finish=length"));
+        assertFalse(output.getAll().contains("Pregunta privada sintética"));
+        assertFalse(output.getAll().contains("Respuesta privada parcial"));
+        assertFalse(output.getAll().contains("test-key"));
+    }
+
+    @Test void untrustedMetadataIsRedactedAndMissingUsageIsUnknown(org.springframework.boot.test.system.CapturedOutput output) {
+        when(response.body()).thenReturn("{\"model\":\"evil\\nSECRET\",\"usage\":{\"prompt_tokens\":\"secret\",\"completion_tokens\":-5},\"choices\":[{\"finish_reason\":\"SECRET\",\"message\":{\"content\":\"ok\"}}]}");
+        assertEquals("ok", client.chat("Hola"));
+        assertTrue(output.getAll().contains("returnedModel=redacted"));
+        assertTrue(output.getAll().contains("inputTokens=-1 outputTokens=-1 finish=unknown"));
+        assertFalse(output.getAll().contains("SECRET"));
+    }
+
+    @Test void filteredOrToolResponsesAreNotPresentedAsCompletedAnswers() {
+        for (String finish : java.util.List.of("content_filter", "tool_calls")) {
+            when(response.body()).thenReturn("{\"choices\":[{\"finish_reason\":\"" + finish + "\",\"message\":{\"content\":\"incomplete\"}}]}");
+            assertFailure(502);
+        }
     }
 
     private void assertFailure(int status) {

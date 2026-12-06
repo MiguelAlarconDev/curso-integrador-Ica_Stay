@@ -4,12 +4,14 @@
  * paragraphs (blank line) and line breaks. Everything else, HTML included, stays literal text:
  * the result is plain data rendered through Angular interpolation, never as HTML.
  */
-export interface RichSegment { text: string; bold: boolean; italic: boolean; }
+export interface RichSegment { text: string; bold: boolean; italic: boolean; href?: string; }
 export type RichLine = RichSegment[];
 export type RichBlock =
   | { type: 'p'; lines: RichLine[] }
   | { type: 'ul'; items: RichLine[] }
-  | { type: 'ol'; start: number; items: RichLine[] };
+  | { type: 'ol'; start: number; items: RichLine[] }
+  | { type: 'heading'; level: number; content: RichLine }
+  | { type: 'table'; headers: RichLine[]; rows: RichLine[][] };
 
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const NUMBERED = /^\s*(\d{1,6})[.)]\s+(.*)$/;
@@ -28,22 +30,61 @@ export function parseInline(text: string, bold = false, italic = false): RichLin
   return segments;
 }
 
-export function parseRichText(source: string | null | undefined): RichBlock[] {
+export function safeLink(value: string): string | undefined {
+  if (!/^https?:\/\//i.test(value) || /[\s\u0000-\u001f\u007f\\]/u.test(value)) return undefined;
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? undefined : url.href;
+  } catch { return undefined; }
+}
+
+/** Links are data, never HTML. Unsupported/dangerous links remain literal text. */
+export function parseChatInline(text: string): RichLine {
+  const result: RichLine = []; let last = 0;
+  for (const match of text.matchAll(/(?<!!)\[([^\]\n]{1,300})\]\(([^\s)]{1,2000})\)/g)) {
+    result.push(...parseInline(text.slice(last, match.index)));
+    const href = safeLink(match[2]);
+    result.push(...(href ? parseInline(match[1]).map(segment => ({ ...segment, href })) : parseInline(match[0])));
+    last = match.index! + match[0].length;
+  }
+  result.push(...parseInline(text.slice(last)));
+  return result;
+}
+
+export function parseRichText(source: string | null | undefined, extended = false): RichBlock[] {
   const blocks: RichBlock[] = [];
   let current: RichBlock | null = null;
-  for (const raw of (source ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+  const lines = (source ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const inline = extended ? parseChatInline : parseInline;
+  const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+  for (let index = 0; index < lines.length; index++) {
+    const raw = lines[index];
     const line = raw.trimEnd();
+    const heading = extended ? /^(#{1,6})\s+(.+)$/.exec(line) : null;
+    if (heading) { blocks.push({ type: 'heading', level: heading[1].length, content: inline(heading[2]) }); current = null; continue; }
+    if (extended && line.includes('|') && index + 1 < lines.length) {
+      const headers = cells(line), separators = cells(lines[index + 1]);
+      if (headers.length <= 12 && headers.length === separators.length && separators.every(cell => /^:?-{3,}:?$/.test(cell))) {
+        const rows: RichLine[][] = []; index++;
+        while (index + 1 < lines.length && lines[index + 1].includes('|') && rows.length < 100) {
+          const row = cells(lines[index + 1]);
+          if (row.length !== headers.length) break;
+          rows.push(row.map(cell => inline(cell))); index++;
+        }
+        blocks.push({ type: 'table', headers: headers.map(cell => inline(cell)), rows }); current = null; continue;
+      }
+    }
     const bullet = BULLET.exec(line), numbered = bullet ? null : NUMBERED.exec(line);
     if (!line.trim()) { current = null; continue; }
     if (bullet) {
       if (current?.type !== 'ul') blocks.push(current = { type: 'ul', items: [] });
-      current.items.push(parseInline(bullet[1]));
+      current.items.push(inline(bullet[1]));
     } else if (numbered) {
       if (current?.type !== 'ol') blocks.push(current = { type: 'ol', start: Number(numbered[1]), items: [] });
-      current.items.push(parseInline(numbered[2]));
+      current.items.push(inline(numbered[2]));
     } else {
       if (current?.type !== 'p') blocks.push(current = { type: 'p', lines: [] });
-      current.lines.push(parseInline(line.trim()));
+      current.lines.push(inline(line.trim()));
     }
   }
   return blocks;
@@ -51,6 +92,7 @@ export function parseRichText(source: string | null | undefined): RichBlock[] {
 
 /** Plain-text version for short previews (cards): markers removed, whitespace collapsed. */
 export function richTextToPlain(source: string | null | undefined): string {
-  return parseRichText(source).flatMap(block => block.type === 'p' ? block.lines : block.items)
+  return parseRichText(source).flatMap(block => block.type === 'p' ? block.lines
+    : block.type === 'heading' ? [block.content] : block.type === 'table' ? [...block.headers, ...block.rows.flat()] : block.items)
     .map(line => line.map(segment => segment.text).join('')).join(' ').replace(/\s+/g, ' ').trim();
 }

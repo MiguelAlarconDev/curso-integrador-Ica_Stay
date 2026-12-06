@@ -86,7 +86,7 @@ class GroqHttpContractTest {
             assertEquals("assistant", body.path("messages").get(2).path("role").stringValue());
             assertEquals("Bienvenido", body.path("messages").get(2).path("content").stringValue());
             assertEquals("system", body.path("messages").get(0).path("role").stringValue());
-            assertEquals(OllamaClient.SYSTEM_PROMPT, body.path("messages").get(0).path("content").stringValue());
+            assertTrue(body.path("messages").get(0).path("content").stringValue().startsWith(OllamaClient.SYSTEM_PROMPT));
             assertEquals("user", body.path("messages").get(1).path("role").stringValue());
             assertEquals("¿Hoteles en Ica?", body.path("messages").get(3).path("content").stringValue());
         } finally {

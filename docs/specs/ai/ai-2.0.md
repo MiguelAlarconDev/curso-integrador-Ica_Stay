@@ -411,3 +411,68 @@ reemplazar respuestas legítimas que mezclen turismo y catálogo. Fecha de entra
 en UTC como `RoomService`: tras las 19:00 de Perú «hoy» puede rechazarse. Las referencias
 entre turnos requieren nueva búsqueda porque los IDs no persisten. Sin pruebas con
 PostgreSQL real, frontend sin cambios, sin commit, push ni deploy.
+
+## 04.2.1 — Estabilización de Tool Calling en producción
+
+**Estado:** en revisión. **Fecha:** 2026-12-06. QA en Render: `openai/gpt-oss-120b`,
+`tools=true`; search_hotels y check_availability OK, calculate_price INVALID y la
+siguiente generación HTTP 400. Sustituye los puntos de 04.2 indicados abajo.
+
+### Diagnóstico
+
+- 400: en 04.2 la cuarta ronda (search → check → calc → respuesta) era la última y
+  enviaba `tool_choice=none`; GPT-OSS vuelve a llamar herramientas y Groq responde
+  `tool_use_failed` («Tool choice is none, but model called a tool»). En rondas > 0 el
+  400 se convertía en 502. Causa coherente con la secuencia; sin logs remotos del cuerpo.
+- INVALID: `calculate_price` exigía `room_id` verificado en la misma petición y rechazaba
+  argumentos extra; el modelo enviaba el número de habitación o campos como noches/presupuesto.
+  Además `additionalProperties=false` y rangos en el esquema hacen que Groq rechace con 400
+  llamadas que el backend puede validar con error controlado.
+- Contrato de mensajes conservado: asistente con `content: null` y `tool_calls`
+  (argumentos como cadena JSON), seguido de un mensaje `tool` por cada `tool_call_id`.
+
+### Correcciones
+
+- `tool_choice` siempre `auto`; 5 rondas. Al agotar rondas, en timeout o ante 400 posterior
+  no se hace otra generación: respuesta determinista con datos verificados o mensaje de
+  recuperación que pide solo los datos faltantes. 400 en la ronda 0 mantiene un único
+  degradado sin tools. Nunca se completa con texto inventado.
+- Esquemas permisivos (sin `required`, rangos ni `additionalProperties`); validación
+  estricta en servidor. Argumentos extra se ignoran (máx. 12). `calculate_price` sin
+  `room_id` elige la habitación disponible más económica dentro del presupuesto; un
+  `room_id` no verificado se ignora. Nuevo `max_price_per_night`.
+- Logs: `AI_TOOL name result reason` (códigos como INVALID_ID, MISSING_DATA, PAST_DATE,
+  UNVERIFIED_HOTEL_ID, IGNORED_ARGUMENTS_n) y `AI_PROVIDER_ERROR status code type reason`
+  (TOOL_CHOICE_CONFLICT, TOOL_SCHEMA_MISMATCH…) sin mensaje, `failed_generation` ni argumentos.
+- Contexto estructurado por conversación (`AiConversationContextStore`): ciudad, hotel
+  seleccionado, fechas, huéspedes y presupuesto, solo desde argumentos/resultados validados.
+  Memoria acotada (5000 entradas, TTL 6 h), sin precios ni disponibilidad: se reconsultan.
+  Se inyecta en el prompt como datos y completa argumentos omitidos. Se pierde al reiniciar.
+- Fechas: hoy y mañana en America/Lima en el prompt; validación de entrada con fecha de Lima.
+- Respuestas de catálogo: si una herramienta devolvió datos, la respuesta es el resumen
+  determinista (criterios, disponibilidad, habitaciones, dirección/descripción publicadas,
+  total = precio × noches, aviso de presupuesto y datos faltantes); el texto del modelo se
+  descarta. Sin datos de catálogo, el texto del modelo se bloquea solo si contiene UUID o
+  importes cercanos a términos de alojamiento no dados por el usuario (corrige falsos
+  positivos: presupuesto propio, importes turísticos, «2 noches»).
+- Con tools, todas las búsquedas de catálogo usan el bucle (para conservar criterios);
+  rechazos y políticas siguen deterministas. Sin tools, comportamiento 04.1 intacto.
+- RAG: con evidencia, precios/horarios/distancias/direcciones/operadores/cifras locales solo
+  si aparecen en los fragmentos; sin evidencia, solo orientación general.
+
+### Validación 04.2.1
+
+- `-Dtest=AiToolSessionTest,GroqToolCallingTest,AiToolRoutingTest,AiToolConversationTest`:
+  **27/27** en la primera ejecución; luego regresión RAG añadida y repetida (GroqToolCallingTest OK).
+- `-Dtest=TourismKnowledgeTest,Ai*Test,Groq*Test,Ollama*Test`: **275 ejecutadas, 0 fallos,
+  12 integraciones omitidas**.
+- `AiToolConversationTest` reproduce los cuatro turnos de QA (20:00 en Lima): «mañana» =
+  día siguiente en Lima, contexto entre turnos, presupuesto 200, llamada INVALID recuperada
+  sin 400 y total 150.00 × 2 = 300.00 PEN; total inventado del modelo descartado.
+
+### Riesgos y pendientes 04.2.1
+
+Validar en Render con GROQ_MODEL real y revisar `AI_TOOL`/`AI_PROVIDER_ERROR`. `RoomService`
+valida «pasado» en UTC: entre 19:00 y 24:00 de Lima una entrada «hoy» puede rechazarse
+(error controlado). Contexto en memoria de una instancia. Las respuestas de catálogo son
+plantillas: menos naturales, pero verificables. Sin PostgreSQL real, commit, push ni deploy.

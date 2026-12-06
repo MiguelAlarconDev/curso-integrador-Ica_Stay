@@ -46,11 +46,13 @@ class AiToolRoutingTest {
         verifyNoInteractions(reader);
     }
 
-    @Test void completeQueriesAndRefusalsStayDeterministic() {
-        assertEquals("catálogo", service.chat(new AiChatRequest("Precios en Ica"), session).answer());
+    @Test void refusalsStayDeterministicAndCompleteSearchesKeepCriteriaThroughTools() {
         assertTrue(service.chat(new AiChatRequest("Reserva el hotel Oasis en Ica"), session).answer().startsWith("Solo consulto"));
         assertTrue(service.chat(new AiChatRequest("Hotel con piscina en Ica"), session).answer().startsWith("No dispongo de políticas"));
         verify(provider, never()).chatWithTools(anyString(), anyList(), any());
+        assertEquals("ok", service.chat(new AiChatRequest("Busca un hotel en Ica para dos personas"), session).answer());
+        verify(provider).chatWithTools(anyString(), anyList(), notNull());
+        verifyNoInteractions(reader);
     }
 
     @Test void toolAnswersAreNotReplayedAsCurrentPrices() {

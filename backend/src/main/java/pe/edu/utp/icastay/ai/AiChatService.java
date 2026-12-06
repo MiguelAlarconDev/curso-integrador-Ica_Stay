@@ -11,6 +11,7 @@ public class AiChatService {
     private final pe.edu.utp.icastay.ai.history.AiHistoryService history;
     private final pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog;
     private final pe.edu.utp.icastay.ai.tools.AiCatalogTools tools;
+    private final pe.edu.utp.icastay.ai.tools.AiConversationContextStore contexts;
 
     public AiChatService(AiProvider provider, pe.edu.utp.icastay.ai.history.AiHistoryService history,
             pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog) {
@@ -20,16 +21,24 @@ public class AiChatService {
     @org.springframework.beans.factory.annotation.Autowired
     public AiChatService(AiProvider provider, pe.edu.utp.icastay.ai.history.AiHistoryService history,
             pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog,
-            org.springframework.beans.factory.ObjectProvider<pe.edu.utp.icastay.ai.tools.AiCatalogTools> tools) {
-        this(provider, history, catalog, tools.getIfAvailable());
+            org.springframework.beans.factory.ObjectProvider<pe.edu.utp.icastay.ai.tools.AiCatalogTools> tools,
+            org.springframework.beans.factory.ObjectProvider<pe.edu.utp.icastay.ai.tools.AiConversationContextStore> contexts) {
+        this(provider, history, catalog, tools.getIfAvailable(), contexts.getIfAvailable());
     }
 
     public AiChatService(AiProvider provider, pe.edu.utp.icastay.ai.history.AiHistoryService history,
             pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog, pe.edu.utp.icastay.ai.tools.AiCatalogTools tools) {
+        this(provider, history, catalog, tools, new pe.edu.utp.icastay.ai.tools.AiConversationContextStore());
+    }
+
+    public AiChatService(AiProvider provider, pe.edu.utp.icastay.ai.history.AiHistoryService history,
+            pe.edu.utp.icastay.ai.catalog.AiCatalogTool catalog, pe.edu.utp.icastay.ai.tools.AiCatalogTools tools,
+            pe.edu.utp.icastay.ai.tools.AiConversationContextStore contexts) {
         this.provider = provider;
         this.history = history;
         this.catalog = catalog;
         this.tools = tools;
+        this.contexts = contexts == null ? new pe.edu.utp.icastay.ai.tools.AiConversationContextStore() : contexts;
     }
 
     public AiChatResponse chat(AiChatRequest request, AiSessionService.Session session) {
@@ -40,7 +49,7 @@ public class AiChatService {
         }
         checkInterrupted();
         boolean toolCalling = tools != null && provider.supportsTools();
-        // Complete deterministic queries and refusals keep the existing catalog path; tools only fill gaps.
+        // Refusals and policy answers stay deterministic; with tools, catalog searches keep conversation criteria.
         var verified = toolCalling ? catalog.response(request.message(), true) : catalog.response(request.message());
         checkInterrupted();
         if (verified.isPresent()) return verified.get();
@@ -54,8 +63,13 @@ public class AiChatService {
                                 : item.answer())).toList() : java.util.List.<OllamaContextTurn>of();
         checkInterrupted();
         String message = request.message().strip();
-        var answer = toolCalling ? provider.chatWithTools(message, turns, tools.newSession())
-                : new AiChatResponse(turns.isEmpty() ? provider.chat(message) : provider.chat(message, turns));
+        AiChatResponse answer;
+        if (toolCalling) {
+            // Structured criteria (city, hotel, dates, guests, budget) survive turns; prices are always re-queried.
+            var toolSession = tools.newSession(contexts.find(session.conversationId()));
+            answer = provider.chatWithTools(message, turns, toolSession);
+            contexts.save(session.conversationId(), toolSession.context());
+        } else answer = new AiChatResponse(turns.isEmpty() ? provider.chat(message) : provider.chat(message, turns));
         checkInterrupted();
         return answer;
     }

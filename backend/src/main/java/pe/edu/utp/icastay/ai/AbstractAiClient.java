@@ -85,7 +85,10 @@ abstract class AbstractAiClient implements AiProvider {
             status = response.statusCode();
             if (status == 429 || status == 503) throw unavailable();
             if (status == 408 || status == 504) throw new HttpTimeoutException("AI upstream timeout");
-            if (status == 400) throw new ProviderRejectedException();
+            if (status == 400) {
+                logProviderError(response.body());
+                throw new ProviderRejectedException();
+            }
             if (status < 200 || status >= 300) throw invalidResponse();
             var body = mapper.readTree(response.body());
             if (body == null || !body.isObject()) throw invalidResponse();
@@ -118,6 +121,29 @@ abstract class AbstractAiClient implements AiProvider {
                     this instanceof GroqClient ? "groq" : "ollama", safeModel(model()), returnedModel,
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), inputTokens, outputTokens, finish, status, outcome);
         }
+    }
+
+    /** Logs only allowlisted code/type tokens and a reason category; never the message, failed generation or input. */
+    private void logProviderError(String raw) {
+        String code = "unknown", type = "unknown", reason;
+        try {
+            var error = mapper.readTree(raw).path("error");
+            code = token(error.path("code").asString("unknown"));
+            type = token(error.path("type").asString("unknown"));
+            String message = error.path("message").asString("").toLowerCase(java.util.Locale.ROOT);
+            reason = message.contains("tool choice is none") || message.contains("tool_choice") ? "TOOL_CHOICE_CONFLICT"
+                    : message.contains("tool_call_id") || message.contains("tool call id") ? "TOOL_MESSAGE_CONTRACT"
+                    : message.contains("schema") || message.contains("parameters") || message.contains("validation") ? "TOOL_SCHEMA_MISMATCH"
+                    : message.contains("failed to call") || message.contains("failed_generation") ? "MALFORMED_TOOL_CALL"
+                    : message.contains("not support") ? "TOOLS_UNSUPPORTED"
+                    : message.contains("context") || message.contains("too long") || message.contains("tokens") ? "CONTEXT_LIMIT" : "OTHER";
+        } catch (RuntimeException unreadable) { reason = "UNREADABLE"; }
+        LOG.info("AI_PROVIDER_ERROR provider={} status=400 code={} type={} reason={}",
+                this instanceof GroqClient ? "groq" : "ollama", code, type, reason);
+    }
+
+    private static String token(String value) {
+        return value != null && value.matches("[a-z0-9_]{1,40}") ? value : "redacted";
     }
 
     /** Extracts a completed text answer; filtered, tool-only or oversized outputs are rejected. */

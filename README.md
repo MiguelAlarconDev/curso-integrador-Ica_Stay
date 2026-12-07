@@ -1,197 +1,321 @@
-# Ica Stay
+<div align="center">
 
-Plataforma web de reservas de alojamientos orientada inicialmente a Ica, Perú. Proyecto grupal del Curso Integrador I – Software.
+<img src="frontend/public/favicon.svg" width="96" alt="IcaStay: sol y dunas de Ica" />
 
-## Objetivo
+# IcaStay
 
-Permitir a los huéspedes explorar alojamientos y habitaciones, iniciar sesión y realizar reservas; a los hoteles gestionar su oferta y reservas; y a la administración supervisar la plataforma. El proyecto contempla además un asistente local que responderá preguntas utilizando únicamente información autorizada por el backend.
+**Descubre Ica. Encuentra tu alojamiento. Reserva con confianza.**
 
-## Estado actual
+Plataforma web de reservas hoteleras con un asistente inteligente capaz de consultar disponibilidad y gestionar reservas mediante conversación.
 
-Ica Stay ya cuenta con una base funcional de frontend y backend:
+![Versión](https://img.shields.io/badge/versión-v1.0.0-234E42?style=flat-square)
+![Estado](https://img.shields.io/badge/estado-en_producción-234E42?style=flat-square)
+![Proyecto](https://img.shields.io/badge/UTP-2026--II-D4A373?style=flat-square)
 
-- Frontend Angular con identidad visual inspirada en Ica y diseño responsive.
-- Página principal con catálogo de alojamientos consumido desde la API real.
-- Backend Spring Boot conectado a PostgreSQL.
-- Migraciones de base de datos administradas con Flyway.
-- Persistencia mediante Spring Data JPA.
-- API REST para consulta de hoteles.
-- Flujo de reservas implementado en backend.
-- Autenticación mediante JWT.
-- Sesiones stateless con Spring Security.
-- Roles `USER`, `HOTEL_ADMIN` y `SUPER_ADMIN`.
-- Inicio y cierre de sesión desde Angular.
-- Persistencia del JWT en `sessionStorage` y restauración de sesión en el frontend.
-- Interceptor HTTP y guard preparados para endpoints protegidos y control por roles.
-- CORS configurado para la integración local Angular ↔ Spring Boot.
-- SUPER_ADMIN: dashboard global, hoteles y administradores, listado/detalle y estado de usuarios.
-- Validación automatizada y contratos: [SUPER_ADMIN](docs/features/superadmin-users.md).
+[**Explorar IcaStay**](https://icastay-frontend.vercel.app/) · [API / Health](https://icastay-backend.onrender.com/actuator/health) · [Versión v1.0.0](https://github.com/MiguelAlarconDev/curso-integrador-Ica_Stay/tree/v1.0.0)
 
-## Arquitectura
+Proyecto grupal · Universidad Tecnológica del Perú · Curso Integrador I – Sistemas Software
 
-### Frontend
+</div>
 
-- Angular 22
-- TypeScript
-- Arquitectura standalone
-- Organización por `core/`, `features/` y `shared/`
-- Comunicación con el backend mediante `HttpClient`
-- Autenticación JWT e interceptor HTTP
+---
 
-### Backend
+## Índice
 
-- Java
-- Spring Boot
-- Spring Security
-- Spring Data JPA
-- PostgreSQL
-- Flyway
-- API REST
+- [Sobre el proyecto](#sobre-el-proyecto)
+- [Funcionalidades](#funcionalidades)
+- [IcaStay AI 2.0](#icastay-ai-20)
+- [Arquitectura y tecnologías](#arquitectura-y-tecnologías)
+- [Seguridad e integridad](#seguridad-e-integridad)
+- [Ejecución local](#ejecución-local)
+- [API REST](#api-rest)
+- [Calidad y validación](#calidad-y-validación)
+- [Documentación y evolución](#documentación-y-evolución)
 
-### Componentes previstos
+## Sobre el proyecto
 
-La arquitectura continuará incorporando progresivamente:
+IcaStay centraliza la búsqueda de alojamientos, la consulta de habitaciones y la gestión de reservas en Ica, Perú. Conecta a huéspedes, administradores hoteleros y administradores de plataforma en una misma aplicación.
 
-- Servicio de pagos.
-- Servicio de comprobantes/facturación.
-- Servicio de notificaciones.
-- Redis para caché.
-- Ollama para el asistente local.
-- MongoDB para información no relacional, como historial de conversaciones.
+Su diferenciador es **IcaStay AI**, un asistente público que combina lenguaje natural, información turística de referencia y operaciones controladas por el backend. No se limita a responder preguntas: permite seleccionar una habitación disponible y preparar una reserva sin salir de la conversación.
 
-Consulta [la arquitectura](docs/architecture/architecture.md), [la estrategia de IA](docs/architecture/ai-architecture.md) y [las decisiones de arquitectura](docs/decisions/architecture-decisions.md).
+> Versión académica funcional desplegada en la nube. Los pagos son simulados: no se realizan cargos bancarios reales.
+
+## Funcionalidades
+
+| Experiencia | Capacidades |
+| --- | --- |
+| Visitante | Catálogo público, búsqueda y filtros, detalle de hoteles, galerías, disponibilidad, precios y chatbot sin iniciar sesión. |
+| `USER` | Registro e inicio de sesión, reservas para hasta cuatro huéspedes, pago simulado, historial y detalle de reservas, asistente con confirmación de acciones. |
+| `HOTEL_ADMIN` | Gestión del perfil de su hotel, habitaciones, precios, estados, fotografías y reservas; filtros y actualización de estados de pago. |
+| `SUPER_ADMIN` | Dashboard global, gestión de hoteles y administradores, consulta y edición de perfiles de usuarios, contraseñas y estados de cuenta. |
+
+### Experiencia visual — Frontend 3.0
+
+Interfaz responsive con Angular Material, componentes reutilizables, iconografía Lucide, estados de carga y error, galerías de hoteles y habitaciones, descripciones con Markdown seguro y favicon propio.
+
+| Verde oasis | Arena | Marfil | Carbón |
+| --- | --- | --- | --- |
+| `#234E42` | `#D4A373` | `#FAF7F2` | `#26332F` |
+
+Tipografías: Inter y Plus Jakarta Sans. La identidad visual se inspira en el oasis y las dunas de Ica.
+
+### Ciclo de reserva
+
+```mermaid
+flowchart LR
+    A[Buscar alojamiento] --> B[Consultar disponibilidad]
+    B --> C[Seleccionar habitación]
+    C --> D[Confirmar reserva]
+    D --> E[PENDING_PAYMENT]
+    E -->|Pago simulado aprobado| F[CONFIRMED]
+    E -->|Vencimiento| G[EXPIRED]
+    E -->|Cancelación permitida| H[CANCELLED]
+```
+
+La retención inicial es de 15 minutos. El backend determina la disponibilidad, el precio y el estado persistido; el frontend no es la autoridad sobre estos datos. El administrador hotelero puede actualizar su listado para consultar los estados vigentes.
+
+## IcaStay AI 2.0
+
+![Groq](https://img.shields.io/badge/Groq-Tool_Calling-F55036?style=flat-square)
+![Ollama](https://img.shields.io/badge/Ollama-desarrollo_local-333333?style=flat-square)
+![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)
+
+- Consultas abiertas en español sobre alojamientos y turismo, con recuperación de referencias turísticas locales (RAG).
+- Búsqueda de hoteles, habitaciones, disponibilidad y cálculo de precios mediante herramientas controladas.
+- Contexto conversacional persistente, resolución determinista de solicitudes frecuentes y opción de iniciar una conversación nueva.
+- Reserva mediante lenguaje natural o botón **Reservar** en las tarjetas de habitaciones disponibles.
+- Consulta de reservas propias y cancelación de reservas pendientes cuando corresponda.
+- Confirmación explícita, revalidación de disponibilidad y precio, y protección contra operaciones duplicadas.
+
+### De la conversación a la reserva
+
+```mermaid
+sequenceDiagram
+    actor U as Huésped
+    participant F as Angular
+    participant B as Spring Boot
+    participant G as Groq
+    participant P as PostgreSQL
+    participant M as MongoDB
+    U->>F: Consultar habitaciones
+    F->>B: Mensaje del chat
+    opt Solicitud requiere modelo
+        B->>G: Contexto y herramientas
+        G-->>B: Solicitud de herramienta
+    end
+    B->>P: Consultar disponibilidad
+    B-->>F: Tarjetas de habitaciones
+    U->>F: Pulsar Reservar
+    F->>B: Preparar acción
+    B->>P: Revalidar habitación y precio
+    B->>M: Persistir acción pendiente
+    B-->>F: Tarjeta de confirmación
+    U->>F: Confirmar explícitamente
+    F->>B: Confirmar acción
+    B->>P: Reserva e idempotencia en transacción
+    B->>M: Registrar resultado de acción
+    B-->>F: Reserva pendiente de pago
+```
+
+La preparación desde una tarjeta no consume tokens de Groq ni crea una reserva. El modelo no tiene acceso directo a las bases de datos ni autoridad para ejecutar escrituras. Las acciones requieren una cuenta USER, una sesión de chat válida y autorización del backend.
+
+En producción se utiliza Groq con `openai/gpt-oss-120b`; para desarrollo local se admite Ollama con `qwen2.5:1.5b`. La escritura del agente se controla con `AI_RESERVATION_WRITES_ENABLED`, desactivada por defecto en la configuración del código.
+
+## Arquitectura y tecnologías
+
+Monorepositorio con frontend SPA, backend REST modular y servicios de persistencia especializados.
+
+```mermaid
+flowchart TB
+    U[Visitante / USER / HOTEL_ADMIN / SUPER_ADMIN] --> F["Angular 22 · Vercel"]
+    F -->|"HTTPS / REST / JWT"| B["Spring Boot 4 · Render"]
+    B --> P[("PostgreSQL · Supabase")]
+    B --> M[("MongoDB Atlas")]
+    B --> S["Supabase Storage · fotografías"]
+    B --> G["Groq · inferencia IA"]
+    B -.-> O["Ollama · alternativa local"]
+    B -.-> R["Referencias turísticas RAG"]
+```
+
+| Capa | Tecnología |
+| --- | --- |
+| Frontend | ![Angular](https://img.shields.io/badge/Angular-22-DD0031?style=flat-square&logo=angular) TypeScript, RxJS, Material/CDK 22.3.2, Lucide |
+| Backend | ![Spring](https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?style=flat-square&logo=springboot&logoColor=white) Java 21, Maven, Spring Security, Spring Data JPA, Actuator |
+| Datos transaccionales | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white) Supabase y migraciones Flyway V1–V5 |
+| Datos conversacionales | MongoDB Atlas; historial, contexto y acciones del asistente |
+| Imágenes | Supabase Storage en producción; almacenamiento local en desarrollo |
+| Inteligencia artificial | Groq, Ollama, RAG, Tool Calling y lógica determinista |
+| Infraestructura | Vercel, Render, Docker Compose y GitHub |
+| Pruebas | Vitest, Spring Boot Test y pruebas de integración |
+
+PostgreSQL conserva los datos de negocio y las operaciones idempotentes; MongoDB conserva el estado conversacional. Las fotografías se almacenan fuera de la base relacional, en el bucket privado `icastay-photos` en producción.
+
+## Seguridad e integridad
+
+- Autenticación JWT, autorización por roles y verificación de cuenta activa y versión de sesión en el servidor.
+- Aislamiento de reservas por usuario y de gestión hotelera por hotel asignado.
+- Validación de entradas, CORS con origen explícito y comprobación de origen para acciones del chat.
+- JWT en sessionStorage; la sesión anónima del chat utiliza una cookie firmada.
+- Historial conversacional con retención de 30 días y contexto del agente con expiración de 6 horas.
+- Confirmación explícita y revalidación de datos antes de escribir reservas.
+- Idempotencia persistente en PostgreSQL mediante `ai_reservation_operations` (Flyway V5), con recuperación de resultados ante interrupciones entre PostgreSQL y MongoDB.
+- Secretos exclusivamente en configuración externa; nunca publicar claves, contraseñas o tokens en Git.
 
 ## Estructura del repositorio
 
 ```text
-frontend/                       Aplicación Angular
-backend/                        API y núcleo Spring Boot
-services/payment-service/       Integración de pagos (previsto)
-services/billing-service/       Comprobantes (previsto)
-services/notification-service/  Correos y avisos (previsto)
-database/                       Recursos de base de datos
-ai/                             Prompts y configuración no secreta
-docs/                           Arquitectura, specs y decisiones
+frontend/       Aplicación Angular y recursos visuales
+backend/        API REST, seguridad, reservas y agente IA
+docs/           Arquitectura, contratos, specs y decisiones
+compose.yaml    PostgreSQL 17 para desarrollo local
+.env.example    Plantilla de configuración sin secretos
+AGENTS.md       Reglas de trabajo asistido por IA
+README.md       Presentación general del proyecto
 ```
-
-Las carpetas correspondientes a componentes futuros se incorporarán a medida que sean implementados.
 
 ## Ejecución local
 
 ### Requisitos
 
-- Node.js y npm
-- JDK compatible con el proyecto
-- Maven
-- PostgreSQL
+- Java 21 y Maven.
+- Node.js compatible con Angular 22 y npm (el proyecto declara npm 11.17.0).
+- Docker con Compose.
+- MongoDB local o Atlas para el asistente; Ollama o credenciales Groq si se desea utilizar IA.
 
-### Backend
+### 1. Clonar y levantar PostgreSQL
 
-La configuración sensible se proporciona mediante variables de entorno. No se deben almacenar contraseñas ni secretos JWT en el repositorio.
-
-Variables utilizadas durante el desarrollo local:
-
-```text
-DB_PASSWORD
-JWT_SECRET
-```
-
-La base de datos local utiliza por defecto:
-
-```text
-jdbc:postgresql://localhost:5433/ica_stay
-```
-
-Desde `backend/`:
+Desde Git Bash:
 
 ```bash
+git clone https://github.com/MiguelAlarconDev/curso-integrador-Ica_Stay.git
+cd curso-integrador-Ica_Stay
+cp .env.example .env
+# Editar .env: establecer DB_PASSWORD y añadir JWT_SECRET seguro.
+docker compose --env-file .env up -d postgres
+```
+
+No sobrescribir un archivo .env existente. PostgreSQL queda disponible en localhost:5433, base ica_stay. Compose solo inicia PostgreSQL; MongoDB y Ollama se configuran por separado.
+
+### 2. Iniciar el backend
+
+En otra terminal Git Bash, desde la raíz:
+
+```bash
+set -a
+source .env
+set +a
+cd backend
 mvn spring-boot:run
 ```
 
-Consulta también [las instrucciones específicas del backend](backend/README.md).
+Flyway aplica las migraciones pendientes. Comprobar [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health).
 
-### Frontend
+### 3. Iniciar el frontend
 
-Desde `frontend/`:
+En otra terminal, desde la raíz:
 
 ```bash
-npm install
+cd frontend
+npm ci
 npm start
 ```
 
-La aplicación se sirve durante el desarrollo en:
+Abrir [http://localhost:4200](http://localhost:4200).
 
-```text
-http://localhost:4200
+### Configuración del entorno
+
+| Variable | Propósito |
+| --- | --- |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión PostgreSQL |
+| `JWT_SECRET` | Firma de JWT; secreto obligatorio |
+| `CORS_ALLOWED_ORIGIN` | Origen autorizado del frontend |
+| `MONGODB_URI` | Base de datos conversacional |
+| `AI_PROVIDER` | ollama o groq |
+| `AI_BASE_URL`, `AI_MODEL` | Configuración de Ollama |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Configuración de Groq |
+| `AI_SESSION_SIGNING_KEY`, `AI_SESSION_COOKIE_SECURE` | Firma y transporte de sesión del chat |
+| `AI_TOOLS_ENABLED`, `AI_RESERVATION_WRITES_ENABLED` | Habilitación de herramientas y escrituras |
+| `PHOTO_STORAGE_PROVIDER` | local o supabase |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Almacenamiento remoto; exclusivamente backend |
+
+Para activar el agente con MongoDB, preparar los índices TTL y de búsqueda requeridos por la implementación. La creación automática de índices está desactivada. No utilizar credenciales de producción para pruebas locales.
+
+## API REST
+
+Selección de endpoints representativos (no es un catálogo exhaustivo):
+
+| Método | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | `/api/v1/hotels` | Público |
+| GET | `/api/v1/hotels/{id}/rooms` | Público |
+| POST | `/api/v1/auth/register` | Público |
+| POST | `/api/v1/auth/login` | Público |
+| POST | `/api/v1/reservations` | USER |
+| GET | `/api/v1/reservations/me` | USER |
+| GET | `/api/v1/admin/hotel/reservations` | HOTEL_ADMIN |
+| GET | `/api/v1/superadmin/dashboard` | SUPER_ADMIN |
+| POST | `/api/v1/ai/actions/prepare` | USER y sesión de chat |
+| POST | `/api/v1/ai/actions/{id}/confirm` | USER y sesión de chat |
+| GET | `/actuator/health` | Salud del servicio |
+
+## Calidad y validación
+
+Resultados reportados al cierre de v1.0.0, 6 de diciembre de 2026:
+
+| Validación | Resultado |
+| --- | ---: |
+| Backend | 600 exitosas / 617 totales |
+| Backend omitidas | 17 |
+| Frontend | 558 / 558 |
+| **Total automatizadas exitosas** | **1 158** |
+| Fallos en última regresión | 0 |
+| QA manual final de IA y favicon | 34 / 34 |
+| Build de producción | Correcto |
+
+Las 17 pruebas omitidas requieren configuración de MongoDB real. El bundle inicial de 578,7 kB supera el presupuesto de advertencia de 500 kB. Se observaron inconsistencias intermitentes en disponibilidad y detección de reservas pendientes durante QA anterior; no se afirma que estén erradicadas. Los pagos son simulados y no existe un flujo de reembolso de pagos confirmados.
+
+Ejecutar pruebas desde las carpetas correspondientes:
+
+```bash
+# backend/
+mvn test
+
+# frontend/
+npm test -- --watch=false
+npm run test:lucide
+npm run build
 ```
 
-y consume la API local del backend.
+## Documentación y evolución
 
-## Autenticación
+- [Arquitectura](docs/architecture/architecture.md) y [decisiones](docs/decisions/architecture-decisions.md).
+- [Documentación técnica y especificaciones](docs/).
+- [Backend](backend/README.md) y [Frontend](frontend/README.md): guías e historial de incrementos.
+- [Reglas de colaboración](AGENTS.md).
+- [Notion: arquitectura y seguimiento](https://app.notion.com/p/3e82918d49f4817f94f1c329d2ff194f?pvs=204).
 
-El backend expone autenticación JWT mediante:
+Algunos documentos históricos describen etapas iniciales o componentes previstos; este README resume el alcance entregado en v1.0.0. Facturación, notificaciones especializadas y Redis no se presentan como funcionalidades entregadas.
 
-```text
-POST /api/v1/auth/login
-```
+| Etapa | Resultado |
+| --- | --- |
+| Fundamentos | PostgreSQL, Spring Boot, autenticación y catálogo Angular |
+| Gestión hotelera | Roles, paneles administrativos, reservas y pagos simulados |
+| Frontend 2.0 | Galerías, experiencia pública y asistente inicial |
+| Despliegue cloud | Vercel, Render, Supabase, MongoDB Atlas y Groq |
+| Frontend 3.0 | Sistema visual, mejoras funcionales y almacenamiento remoto |
+| IA 2.0 | RAG, herramientas, contexto, agente de reservas e idempotencia |
+| v1.0.0 | Reserva interactiva, favicon, QA final y consolidación en main |
 
-El JWT contiene identidad, rol y versión de sesión (`ver`). Cada solicitud autenticada comprueba la cuenta activa y su `token_version` en PostgreSQL. Desactivar/reactivar incrementa la versión: los tokens anteriores no recuperan validez. Los JWT anteriores sin `ver` solo siguen vigentes con versión cero. La migración V2 se aplica con Flyway; reiniciar todas las instancias con el código actualizado antes de utilizar cambios de estado. Actualmente se manejan los siguientes roles:
+El desarrollo siguió un enfoque incremental basado en especificaciones (Spec-Driven Development), pruebas y revisión antes de integrar cambios. Las 21 ramas de desarrollo se integraron y eliminaron al cierre, conservando el historial en main.
 
-- `USER`: huésped/usuario de la plataforma.
-- `HOTEL_ADMIN`: administración de un hotel.
-- `SUPER_ADMIN`: administración general de Ica Stay.
+---
 
-No se almacenan contraseñas en el frontend. El token de sesión se mantiene en `sessionStorage` y el cierre de sesión elimina la sesión local.
+<div align="center">
 
-## API implementada
+**IcaStay · Tecnología al servicio del turismo de Ica**
 
-Entre las operaciones disponibles actualmente se encuentran:
+Universidad Tecnológica del Perú · Curso Integrador I – Sistemas Software · 2026-II
 
-```text
-GET  /api/v1/hotels
-POST /api/v1/auth/login
-POST /api/v1/reservations
-GET  /api/v1/superadmin/dashboard
-GET  /api/v1/superadmin/hotels
-POST /api/v1/superadmin/hotels
-GET  /api/v1/superadmin/hotels/{id}
-PUT  /api/v1/superadmin/hotels/{id}
-PATCH /api/v1/superadmin/hotels/{id}/status
-GET  /api/v1/superadmin/users
-GET  /api/v1/superadmin/users/{id}
-PATCH /api/v1/superadmin/users/{id}/status
-```
+[Visitar la aplicación](https://icastay-frontend.vercel.app/) · [Código fuente v1.0.0](https://github.com/MiguelAlarconDev/curso-integrador-Ica_Stay/tree/v1.0.0)
 
-El catálogo de hoteles es público. La creación de reservas está protegida y requiere un usuario con rol `USER`.
-
-Las rutas `/superadmin/dashboard`, `/superadmin/hotels` y `/superadmin/users` y sus APIs exigen SUPER_ADMIN. HOTEL_ADMIN conserva acceso exclusivo a su hotel; USER a sus reservas. Los intentos de pago del dashboard no representan ingresos.
-
-Contratos: [dashboard](docs/features/superadmin-dashboard.md), [listado de hoteles](docs/features/superadmin-hotels.md), [creación](docs/features/superadmin-create-hotel.md), [edición/estado](docs/features/superadmin-edit-hotel.md) y [usuarios](docs/features/superadmin-users.md).
-
-## Documentación y specs
-
-Antes de implementar una funcionalidad se documenta su contrato y comportamiento esperado en `docs/`. Entre las specs actuales se encuentran las correspondientes a la página principal, integración con la API y autenticación.
-
-La documentación de arquitectura representa tanto el estado actual como la evolución prevista del sistema; las funcionalidades futuras deben distinguirse de las ya implementadas.
-
-## Trabajo en equipo
-
-1. Consultar [Notion: arquitectura y seguimiento](https://app.notion.com/p/3e82918d49f4817f94f1c329d2ff194f?pvs=204) para alcance, responsables y estado.
-2. Revisar `docs/` y la spec correspondiente antes de implementar.
-3. Trabajar mediante ramas de Git para separar los incrementos principales.
-4. Ejecutar pruebas y revisar los cambios antes de integrarlos en `main`.
-5. Mantener la documentación sincronizada con el código.
-6. Consultar [AGENTS.md](AGENTS.md) para las reglas de trabajo asistido por IA.
-
-## Ramas de trabajo
-
-El desarrollo utiliza `main` como rama integrada y ramas `feature/*` para incrementos específicos. Entre las ramas utilizadas durante la implementación se encuentran:
-
-- `feature/bootstrap-spring-postgres`
-- `feature/frontend`
-
-Los cambios validados se integran posteriormente en `main`.
-
-## Próximos incrementos
-
-Los paneles HOTEL_ADMIN y SUPER_ADMIN están implementados. Las siguientes etapas de servicios especializados e IA siguen el alcance definido en la arquitectura.
+</div>
